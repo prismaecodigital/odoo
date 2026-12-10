@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <menuitem id="menu_dana_root" name="Dana" sequence="75"
+              groups="dana.group_dana_user"/>
+
+    <menuitem id="menu_dana_request" name="Cash Requests" parent="menu_dana_root"
+              action="action_dana_request" sequence="10"/>
+
+    <menuitem id="menu_dana_config" name="Configuration" parent="menu_dana_root"
+              sequence="90" groups="base.group_system"/>
+
+    <menuitem id="menu_dana_company" name="Companies" parent="menu_dana_config"
+              action="base.action_res_company_form" sequence="10"/>
+
+</odoo>

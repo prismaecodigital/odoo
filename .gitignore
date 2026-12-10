@@ -1,0 +1,14 @@
+# Third-party addons (each is its own git repository, cloned separately)
+addons/odoomates/
+addons/oca-reporting/
+addons/oca-server-ux/
+addons/oca-server-brand/
+
+# Python
+**/__pycache__/
+**/*.pyc
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
