@@ -206,7 +206,8 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 ### Phase 2 — Budget engine — first version done 2026-12-11
 - [x] Submit check: requested amount ≤ planned (department analytic account × expense account × period) − committed (requests not draft/rejected/cancelled, same department, account and period).
 - [x] No covering budget line → blocked. Department without an analytic account → blocked.
-- [ ] Not yet: check on realization and on edits; `dana.adjustment`; `dana.additional.limit`; budget-line projection vs. actuals in the request; per-line checks once the FPD line model exists (Phase 1).
+- [x] Realization check: realized amount per account must fit the same budget (other requests counted as before). Edits: items are fixed once the request leaves draft; only realized amounts change during realization.
+- [ ] Not yet: `dana.adjustment`; `dana.additional.limit`; budget-line projection vs. actuals in the request; per-line checks once the FPD line model exists (Phase 1).
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.
 - [ ] Projection from `account.budget.line`; actual from `dana.request.line.real_amount`

@@ -636,3 +636,33 @@ class TestDanaRequest(TransactionCase):
         request.with_user(self.user_leader).action_approval_approve()
         self.assertTrue(request.code_voucher_lrd.startswith("JV/"))
 
+    def test_items_locked_after_submit(self):
+        request = self._create_request(amount=1000000.0, user=self.budget_user)
+        request.action_submit()
+        with self.assertRaises(UserError):
+            request.line_ids[:1].with_user(self.budget_user).write({"amount": 5.0})
+        with self.assertRaises(UserError):
+            self.env["dana.request.line"].with_user(self.budget_user).create({
+                "request_id": request.id,
+                "name": "Extra",
+                "account_id": self.expense_account.id,
+                "amount": 1.0,
+            })
+
+    def test_realization_over_budget_is_blocked(self):
+        request = self._create_request(amount=1000000.0, user=self.budget_user)
+        request.action_submit()
+        request.with_user(self.user_division_head).action_approval_approve()
+        request.with_user(self.user_finance_manager).action_approval_approve()
+        request.with_user(self.user_finance_staff).action_confirm_transfer()
+        request.line_ids[:1].real_amount = 1600000.0
+        receipt = self.env["ir.attachment"].create({
+            "name": "receipt.pdf",
+            "raw": b"%PDF-1.4 receipt",
+            "res_model": "dana.request",
+            "res_id": request.id,
+        })
+        request.receipt_attachment_ids = [(6, 0, receipt.ids)]
+        with self.assertRaises(UserError):
+            request.with_user(self.budget_user).action_submit_realization()
+

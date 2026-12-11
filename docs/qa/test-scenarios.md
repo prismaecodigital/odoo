@@ -71,6 +71,8 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A28 | Request with two items on two accounts | Total is the sum; settlement debits each item's own account | `test_multi_line_totals_and_settlement_per_account` |
 | QA-A29 | Create a request | Payment voucher `BKK/…` generated; a typed voucher is kept; status history records each change | `test_voucher_numbers_and_status_history` |
 | QA-A30 | Leader approves the realization | Realization voucher `JV/…` generated | `test_realization_voucher_on_approval` |
+| QA-A31 | Requester edits items after submit | Blocked; items fixed once out of draft (only realized amounts change in realization) | `test_items_locked_after_submit` |
+| QA-A32 | Realized amount above the department budget | Realization blocked with a budget error | `test_realization_over_budget_is_blocked` |
 
 ### QA run record
 
@@ -82,6 +84,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-11 | 20.0.1.5.0 (budget adjustments) | pass: 31 tests, 0 failed, 0 error(s) | pass: exit 0 |
 | 2026-12-11 | 20.0.1.6.0 (request items, per-item budget and settlement) | pass: 32 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN had 0 requests, no data migration needed |
 | 2026-12-11 | 20.0.1.7.0 (Phase 1: BKK/JV numbers, history, documents) | pass: 34 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-11 | 20.0.1.8.0 (item locks, budget check on realization) | pass: 36 tests, 0 failed, 0 error(s) | pass: exit 0 |
 
 ## Entry template
 

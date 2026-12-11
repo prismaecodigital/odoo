@@ -1,4 +1,5 @@
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 
 class DanaRequestLine(models.Model):
@@ -34,4 +35,33 @@ class DanaRequestLine(models.Model):
         for vals in vals_list:
             if "real_amount" not in vals and "amount" in vals:
                 vals["real_amount"] = vals["amount"]
+        for vals in vals_list:
+            request = self.env["dana.request"].browse(vals.get("request_id"))
+            if request.exists() and request.status != "draft":
+                raise UserError(
+                    _("Items of request %(name)s can no longer be added in status '%(status)s'.",
+                      name=request.name, status=request.status)
+                )
         return super().create(vals_list)
+
+    def _check_editable(self, fields_changed=None):
+        """Items are fixed once the request leaves draft. During realization only the realized
+        amount may change."""
+        for line in self:
+            status = line.request_id.status
+            if status == "draft":
+                continue
+            if status == "waiting_user_realization" and fields_changed is not None and fields_changed <= {"real_amount"}:
+                continue
+            raise UserError(
+                _("Items of request %(name)s can no longer be changed in status '%(status)s'.",
+                  name=line.request_id.name, status=line.request_id.status)
+            )
+
+    def write(self, vals):
+        self._check_editable(set(vals))
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_editable()
+        return super().unlink()

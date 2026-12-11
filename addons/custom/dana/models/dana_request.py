@@ -793,6 +793,15 @@ class DanaRequest(models.Model):
             raise UserError(
                 _("No department head or division head is available to verify this realization.")
             )
+        account = self.department_id.analytic_account_id
+        realized_by_account = {}
+        for line in self.line_ids:
+            realized_by_account[line.account_id] = (
+                realized_by_account.get(line.account_id, 0.0) + line.real_amount
+            )
+        for expense_account, realized in realized_by_account.items():
+            if realized and account:
+                self._check_budget_account(account, expense_account, realized)
         self.write({"realization_date": fields.Date.context_today(self)})
         self.message_post(
             body=_(
