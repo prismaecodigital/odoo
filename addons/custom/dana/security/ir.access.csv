@@ -9,3 +9,12 @@ access_dana_adjustment_user,Dana adjustment requester,dana.budget.adjustment,dan
 access_dana_adjustment_leader,Dana adjustment division head,dana.budget.adjustment,dana.group_dana_leader,r,"[('approver_division_head_id', '=', user.id)]"
 access_dana_adjustment_director,Dana adjustment director,dana.budget.adjustment,dana.group_dana_director,r,
 access_dana_adjustment_company,Dana adjustment multi-company,dana.budget.adjustment,,crud,"[('company_id', 'in', company_ids)]"
+access_dana_request_line_user,Dana request item requester,dana.request.line,dana.group_dana_user,crud,"[('request_id.requester_id', '=', user.id)]"
+access_dana_request_line_leader,Dana request item department head,dana.request.line,dana.group_dana_leader,ru,"['|', '|', '|', ('request_id.approver_leader_id', '=', user.id), ('request_id.approver_division_head_id', '=', user.id), ('request_id.leader_user_id', '=', user.id), ('request_id.division_head_user_id', '=', user.id)]"
+access_dana_request_line_finance,Dana request item finance manager,dana.request.line,dana.group_dana_finance_manager,r,
+access_dana_request_line_finance_staff,Dana request item finance staff,dana.request.line,dana.group_dana_finance_staff,r,
+access_dana_request_line_director,Dana request item director,dana.request.line,dana.group_dana_director,r,
+access_dana_request_line_company,Dana request item multi-company,dana.request.line,,crud,"[('company_id', 'in', company_ids)]"
+access_dana_status_history_user,Dana status history requester,dana.status.history,dana.group_dana_user,r,"[('request_id.requester_id', '=', user.id)]"
+access_dana_status_history_leader,Dana status history department head,dana.status.history,dana.group_dana_leader,r,"['|', '|', '|', ('request_id.approver_leader_id', '=', user.id), ('request_id.approver_division_head_id', '=', user.id), ('request_id.leader_user_id', '=', user.id), ('request_id.division_head_user_id', '=', user.id)]"
+access_dana_status_history_company,Dana status history multi-company,dana.status.history,,crud,"[('request_id.company_id', 'in', company_ids)]"

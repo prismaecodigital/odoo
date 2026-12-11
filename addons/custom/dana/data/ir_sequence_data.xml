@@ -18,5 +18,23 @@
             <field name="company_id" eval="False"/>
         </record>
 
+        <record id="seq_dana_voucher_bkk" model="ir.sequence">
+            <field name="name">Dana Payment Voucher (BKK)</field>
+            <field name="code">dana.request.voucher</field>
+            <field name="prefix">BKK/%(year)s%(month)s/</field>
+            <field name="padding">4</field>
+            <field name="use_date_range" eval="True"/>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <record id="seq_dana_voucher_jv" model="ir.sequence">
+            <field name="name">Dana Realization Voucher (JV)</field>
+            <field name="code">dana.request.jv</field>
+            <field name="prefix">JV/%(year)s%(month)s/</field>
+            <field name="padding">4</field>
+            <field name="use_date_range" eval="True"/>
+            <field name="company_id" eval="False"/>
+        </record>
+
     </data>
 </odoo>

@@ -179,6 +179,13 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 - [x] Budget lines filter by the department analytic account (verified by the budget tests).
 
 ### Phase 1 — FPD document rework (keep the 9-stage flow)
+
+**Slice 1 — done 2026-12-11:** `dana.request.line` (description, expense account, amount, realized amount). Request totals are sums of items. Budget check per item account; settlement posts one debit per item account. Tests 32/32; RUKUN upgraded (0 requests, no data migration).
+
+**Slice 2 — done 2026-12-11 (completes Phase 1 except site):** `code_voucher` (BKK, generated on create when blank, typed value kept, per-month sequence, no BU segment); `code_voucher_lrd` (JV, generated when the realization is approved); `transact_type` (CASH/TRANSFER) and `klasifikasi` (the five spec values); `lampiran_ids` (supporting documents) and `bukti_transfer_ids` (transfer proof); `dana.status.history` written on every status change, shown in the History tab. Tests 34/34; RUKUN upgraded to 20.0.1.7.0.
+
+**Deferred:** site on items (spec field, no decision yet); the computed `source_amount` on items (not used by any rule yet).
+
 - [ ] `dana.request` header fields: `code`, `code_voucher`, `code_voucher_lrd`, `ket`,
   `transact_type`, `klasifikasi`, `bu_id`? (no BU — use company), `dept_id`, `req_date`,
   `processed_date`, `realization_date`, `lampiran_ids`, `bukti_transfer_ids`, `line_ids`,
@@ -187,7 +194,7 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
   (defaults to `amount`), `ket`, computed `source_amount`; update in place.
 - [ ] Keep `amount_requested` / `amount_realized` as computed totals from lines so the
   existing JE logic/tests keep working; add `total_amount` / `total_real_amount` aliases.
-- [ ] Numbering: per-month sequence; `BKK/...` on create, `JV/...` on realization; preserve
+- [x] Numbering: per-month sequence; `BKK/...` on create, `JV/...` on realization; preserve
   user-entered `code_voucher`.
 - [ ] `dana.status.history` rows on every transition.
 - [ ] Settlement JE per line account; advance JE unchanged.

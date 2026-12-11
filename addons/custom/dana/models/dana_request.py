@@ -115,15 +115,18 @@ class DanaRequest(models.Model):
     )
     purpose = fields.Text(required=True)
 
+    line_ids = fields.One2many("dana.request.line", "request_id", string="Items", copy=True)
     amount_requested = fields.Monetary(
+        compute="_compute_amounts",
+        store=True,
         currency_field="currency_id",
-        required=True,
         tracking=True,
     )
     amount_realized = fields.Monetary(
+        compute="_compute_amounts",
+        store=True,
         currency_field="currency_id",
         tracking=True,
-        copy=False,
     )
     difference = fields.Monetary(
         compute="_compute_difference",
@@ -154,6 +157,59 @@ class DanaRequest(models.Model):
         copy=False,
     )
 
+    code_voucher = fields.Char(
+        string="Payment Voucher (BKK)",
+        copy=False,
+        tracking=True,
+        help="Generated on create when left empty. A voucher number typed by the user is kept.",
+    )
+    code_voucher_lrd = fields.Char(
+        string="Realization Voucher (JV)",
+        readonly=True,
+        copy=False,
+        tracking=True,
+        help="Generated when the realization is approved.",
+    )
+    transact_type = fields.Selection(
+        [("CASH", "Cash"), ("TRANSFER", "Transfer")],
+        string="Transaction Type",
+        required=True,
+        default="TRANSFER",
+        tracking=True,
+    )
+    klasifikasi = fields.Selection(
+        [
+            ("Operasional", "Operasional"),
+            ("Hutang_Supplier", "Supplier Payable"),
+            ("Hutang_NonSupplier", "Non-Supplier Payable"),
+            ("COGS-MC", "COGS-MC"),
+            ("COGS-LC", "COGS-LC"),
+        ],
+        string="Classification",
+        required=True,
+        default="Operasional",
+        tracking=True,
+    )
+    lampiran_ids = fields.Many2many(
+        "ir.attachment",
+        "dana_request_lampiran_rel",
+        "request_id",
+        "attachment_id",
+        string="Supporting Documents",
+        copy=False,
+    )
+    bukti_transfer_ids = fields.Many2many(
+        "ir.attachment",
+        "dana_request_bukti_transfer_rel",
+        "request_id",
+        "attachment_id",
+        string="Transfer Proof",
+        copy=False,
+    )
+    history_ids = fields.One2many(
+        "dana.status.history", "request_id", string="Status History", copy=False
+    )
+
     journal_id = fields.Many2one(
         "account.journal",
         string="Cash/Bank Journal",
@@ -167,13 +223,6 @@ class DanaRequest(models.Model):
         required=True,
         check_company=True,
         default=lambda self: self._default_account("advance"),
-    )
-    expense_account_id = fields.Many2one(
-        "account.account",
-        string="Expense Account",
-        required=True,
-        check_company=True,
-        default=lambda self: self._default_account("expense"),
     )
     advance_move_id = fields.Many2one(
         "account.move",
@@ -340,6 +389,12 @@ class DanaRequest(models.Model):
             request.finance_staff_approver_id = request._get_finance_staff_user()
             request.realization_approver_id = request._realization_approver()
 
+    @api.depends("line_ids.amount", "line_ids.real_amount")
+    def _compute_amounts(self):
+        for request in self:
+            request.amount_requested = sum(request.line_ids.mapped("amount"))
+            request.amount_realized = sum(request.line_ids.mapped("real_amount"))
+
     @api.depends("amount_requested", "amount_realized", "status")
     def _compute_difference(self):
         for request in self:
@@ -352,10 +407,21 @@ class DanaRequest(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        sequence = self.env["ir.sequence"]
         for vals in vals_list:
             if vals.get("name", "/") == "/":
-                vals["name"] = self.env["ir.sequence"].next_by_code("dana.request") or "/"
-        return super().create(vals_list)
+                vals["name"] = sequence.next_by_code("dana.request") or "/"
+            if not vals.get("code_voucher"):
+                vals["code_voucher"] = sequence.next_by_code(
+                    "dana.request.voucher",
+                    sequence_date=fields.Date.to_date(vals.get("request_date"))
+                    or fields.Date.context_today(self),
+                ) or False
+        requests = super().create(vals_list)
+        self.env["dana.status.history"].sudo().create([
+            {"request_id": request.id, "to_status": request.status} for request in requests
+        ])
+        return requests
 
     # ------------------------------------------------------------------
     # Workflow helpers
@@ -499,8 +565,10 @@ class DanaRequest(models.Model):
         self._ensure_status("draft")
         if not self.requester_id:
             raise UserError(_("Your user is not linked to an employee record."))
-        if self.amount_requested <= 0:
-            raise UserError(_("The requested amount must be greater than zero."))
+        if not self.line_ids:
+            raise UserError(_("Add at least one item to the request."))
+        if any(line.amount <= 0 for line in self.line_ids):
+            raise UserError(_("Every item must have an amount greater than zero."))
         if not self.approver_leader_id and not self.approver_division_head_id:
             raise UserError(
                 _(
@@ -513,19 +581,26 @@ class DanaRequest(models.Model):
         self._advance_approval()
 
     def _check_budget(self):
-        """The request must fit the planned budget of its department for its expense account in
-        the budget period. Requests already in progress or approved count; rejected, cancelled and
-        draft requests do not."""
+        """Each item must fit the planned budget of the department for its expense account in the
+        budget period. Requests in progress or approved count; rejected, cancelled and draft
+        requests do not. Items on the same account are checked together."""
         self.ensure_one()
         account = self.department_id.analytic_account_id
         if not account:
             raise UserError(
                 _("Department %s has no budget account yet.", self.department_id.name)
             )
+        by_account = {}
+        for line in self.line_ids:
+            by_account[line.account_id] = by_account.get(line.account_id, 0.0) + line.amount
+        for expense_account, requested in by_account.items():
+            self._check_budget_account(account, expense_account, requested)
+
+    def _check_budget_account(self, account, expense_account, requested):
         lines = self.env["account.budget.line"].sudo().search([
             ("analytic_account_id", "=", account.id),
             ("budget_state", "in", ("confirm", "validate", "done")),
-            ("position_id.account_ids", "in", self.expense_account_id.ids),
+            ("position_id.account_ids", "in", expense_account.ids),
             ("date_from", "<=", self.request_date),
             ("date_to", ">=", self.request_date),
         ])
@@ -534,13 +609,13 @@ class DanaRequest(models.Model):
                 _(
                     "No budget covers %(department)s for account %(account)s on %(date)s.",
                     department=self.department_id.name,
-                    account=self.expense_account_id.display_name,
+                    account=expense_account.display_name,
                     date=self.request_date,
                 )
             )
         adjustments = self.env["dana.budget.adjustment"].sudo().search([
             ("status", "=", "approved"),
-            ("expense_account_id", "=", self.expense_account_id.id),
+            ("expense_account_id", "=", expense_account.id),
             ("date_from", "<=", self.request_date),
             ("date_to", ">=", self.request_date),
         ])
@@ -550,27 +625,26 @@ class DanaRequest(models.Model):
             adjustments.filtered(lambda a: a.source_department_id == self.department_id).mapped("amount"))
         planned = sum(lines.mapped("planned_amount")) + adjustment_in - adjustment_out
         committed = sum(
-            self.sudo()
-            .search([
-                ("department_id", "=", self.department_id.id),
-                ("expense_account_id", "=", self.expense_account_id.id),
-                ("request_date", ">=", min(lines.mapped("date_from"))),
-                ("request_date", "<=", max(lines.mapped("date_to"))),
-                ("status", "not in", ("draft", "rejected", "cancelled")),
-                ("id", "!=", self.id),
-            ])
-            .mapped("amount_requested")
+            self.env["dana.request.line"].sudo().search([
+                ("request_id.department_id", "=", self.department_id.id),
+                ("account_id", "=", expense_account.id),
+                ("request_id.request_date", ">=", min(lines.mapped("date_from"))),
+                ("request_id.request_date", "<=", max(lines.mapped("date_to"))),
+                ("request_id.status", "not in", ("draft", "rejected", "cancelled")),
+                ("request_id", "!=", self.id),
+            ]).mapped("amount")
         )
         available = planned - committed
-        if self.currency_id.round(self.amount_requested) > self.currency_id.round(available):
+        if self.currency_id.round(requested) > self.currency_id.round(available):
             raise UserError(
                 _(
-                    "Budget exceeded for %(department)s: %(available).2f left of %(planned).2f planned, "
-                    "requested %(requested).2f.",
+                    "Budget exceeded for %(department)s on %(account)s: %(available).2f left of "
+                    "%(planned).2f planned, requested %(requested).2f.",
                     department=self.department_id.name,
+                    account=expense_account.display_name,
                     available=available,
                     planned=planned,
-                    requested=self.amount_requested,
+                    requested=requested,
                 )
             )
 
@@ -593,7 +667,13 @@ class DanaRequest(models.Model):
                 self.finance_staff_approver_id, _("Prepare transfer for %s", self.name)
             )
         elif stage == "waiting_leader_realization":
-            self.write({"status": "waiting_finance_settlement", "approval_state": "approved"})
+            self.write({
+                "status": "waiting_finance_settlement",
+                "approval_state": "approved",
+                "code_voucher_lrd": self.env["ir.sequence"].next_by_code(
+                    "dana.request.jv", sequence_date=fields.Date.context_today(self)
+                ),
+            })
             self.message_post(body=_("Receipts verified. Waiting for finance settlement."))
             self._schedule_activity(
                 self.finance_staff_approver_id, _("Settle cash request %s", self.name)
@@ -705,8 +785,8 @@ class DanaRequest(models.Model):
         self.ensure_one()
         self._check_group("dana.group_dana_user")
         self._ensure_status("waiting_user_realization")
-        if self.amount_realized < 0:
-            raise UserError(_("The realized amount cannot be negative."))
+        if any(line.real_amount < 0 for line in self.line_ids):
+            raise UserError(_("A realized amount cannot be negative."))
         if not self.receipt_attachment_ids:
             raise UserError(_("Attach at least one receipt before submitting."))
         if not self.realization_approver_id:
@@ -757,19 +837,21 @@ class DanaRequest(models.Model):
                 )
             )
         partner = self.requester_id.partner_id
-        requested = self.currency_id.round(self.amount_requested)
-        realized = self.currency_id.round(self.amount_realized)
+        requested = self.currency_id.round(sum(self.line_ids.mapped("amount")))
+        realized = self.currency_id.round(sum(self.line_ids.mapped("real_amount")))
         variance = self.currency_id.round(requested - realized)
         lines = [
             fields.Command.create(
                 {
-                    "name": _("Expense settlement %s", self.name),
-                    "account_id": self.expense_account_id.id,
-                    "debit": realized,
+                    "name": _("Expense settlement %(name)s: %(item)s", name=self.name, item=line.name),
+                    "account_id": line.account_id.id,
+                    "debit": self.currency_id.round(line.real_amount),
                     "credit": 0.0,
                     "partner_id": partner.id if partner else False,
                 }
-            ),
+            )
+            for line in self.line_ids.filtered(lambda line: line.real_amount)
+        ] + [
             fields.Command.create(
                 {
                     "name": _("Clear employee advance %s", self.name),
@@ -874,7 +956,19 @@ class DanaRequest(models.Model):
                         name=request.name,
                     )
                 )
-        return super().write(vals)
+        previous = {request.id: request.status for request in self} if "status" in vals else {}
+        res = super().write(vals)
+        if previous:
+            self.env["dana.status.history"].sudo().create([
+                {
+                    "request_id": request.id,
+                    "from_status": previous[request.id],
+                    "to_status": request.status,
+                }
+                for request in self
+                if previous[request.id] != request.status
+            ])
+        return res
 
     def unlink(self):
         for request in self:

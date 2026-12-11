@@ -193,11 +193,14 @@ class TestDanaRequest(TransactionCase):
                 {
                     "requester_id": user.id,
                     "purpose": "Field visit",
-                    "amount_requested": amount,
+                    "line_ids": [(0, 0, {
+                        "name": "Field visit",
+                        "account_id": self.expense_account.id,
+                        "amount": amount,
+                    })],
                     "company_id": self.company.id,
                     "journal_id": self.journal.id,
                     "advance_account_id": self.advance_account.id,
-                    "expense_account_id": self.expense_account.id,
                 }
             )
         )
@@ -231,9 +234,9 @@ class TestDanaRequest(TransactionCase):
 
     def _submit_realization(self, request, amount_realized):
         attachment = self._attach_receipt(request)
+        request.line_ids[:1].real_amount = amount_realized
         request.with_user(self.user_requester).write(
             {
-                "amount_realized": amount_realized,
                 "realization_note": "Taxi and meals",
                 "receipt_attachment_ids": [(6, 0, attachment.ids)],
             }
@@ -406,7 +409,7 @@ class TestDanaRequest(TransactionCase):
 
     def test_realization_requires_receipt(self):
         request = self._to_disbursed(1000000.0)
-        request.with_user(self.user_requester).write({"amount_realized": 500000.0})
+        request.line_ids[:1].real_amount = 500000.0
         with self.assertRaises(UserError):
             request.with_user(self.user_requester).action_submit_realization()
 
@@ -564,4 +567,72 @@ class TestDanaRequest(TransactionCase):
         self.assertEqual(adjustment.status, "approved")
         request.action_submit()
         self.assertEqual(request.status, "waiting_leader")
+
+    def test_multi_line_totals_and_settlement_per_account(self):
+        other_account = self._create_account("DANA6200", "Travel (QA)", "expense")
+        today = fields.Date.context_today(self.env.user)
+        travel_budget = self.env["account.budget"].create({
+            "name": "Dana QA travel budget",
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "company_id": self.company.id,
+        })
+        travel_position = self.env["account.budget.position"].create({
+            "name": "Dana QA travel",
+            "account_ids": [(6, 0, [other_account.id])],
+            "company_id": self.company.id,
+        })
+        self.env["account.budget.line"].create({
+            "budget_id": travel_budget.id,
+            "analytic_account_id": self.department.analytic_account_id.id,
+            "position_id": travel_position.id,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "planned_amount": 1000000.0,
+        })
+        travel_budget.action_budget_confirm()
+        request = self._create_request(amount=300000.0)
+        self.env["dana.request.line"].create({
+            "request_id": request.id,
+            "name": "Taxi",
+            "account_id": other_account.id,
+            "amount": 200000.0,
+        })
+        self.assertAlmostEqual(request.amount_requested, 500000.0)
+        request.action_submit()
+        self._approve_department_chain(request)
+        request.with_user(self.user_finance_manager).action_approval_approve()
+        request.with_user(self.user_finance_staff).action_confirm_transfer()
+
+        request.line_ids[0].real_amount = 250000.0
+        request.line_ids[1].real_amount = 200000.0
+        request.receipt_attachment_ids = [(6, 0, self._attach_receipt(request).ids)]
+        request.with_user(self.user_requester).action_submit_realization()
+        request.with_user(self.user_leader).action_approval_approve()
+        request.with_user(self.user_finance_staff).action_close()
+
+        settlement = request.sudo().settlement_move_id
+        self.assertAlmostEqual(
+            settlement.line_ids.filtered(lambda l: l.account_id == self.expense_account).debit, 250000.0)
+        self.assertAlmostEqual(
+            settlement.line_ids.filtered(lambda l: l.account_id == other_account).debit, 200000.0)
+        self.assertAlmostEqual(sum(settlement.line_ids.mapped("debit")), 500000.0)
+        self.assertAlmostEqual(sum(settlement.line_ids.mapped("credit")), 500000.0)
+
+    def test_voucher_numbers_and_status_history(self):
+        request = self._create_request()
+        self.assertTrue(request.code_voucher.startswith("BKK/"))
+        request.code_voucher = "USER-BKK-1"
+        request.action_submit()
+        self.assertEqual(request.code_voucher, "USER-BKK-1")
+        history = self.env["dana.status.history"].search([("request_id", "=", request.id)])
+        self.assertIn("waiting_leader", history.mapped("to_status"))
+        self.assertIn(("draft", "waiting_leader"), [(h.from_status, h.to_status) for h in history])
+
+    def test_realization_voucher_on_approval(self):
+        request = self._to_disbursed(1000000.0)
+        self._submit_realization(request, 1000000.0)
+        self.assertFalse(request.code_voucher_lrd)
+        request.with_user(self.user_leader).action_approval_approve()
+        self.assertTrue(request.code_voucher_lrd.startswith("JV/"))
 
