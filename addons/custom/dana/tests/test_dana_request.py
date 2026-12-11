@@ -694,3 +694,22 @@ class TestDanaRequest(TransactionCase):
         request.action_submit()
         self.assertEqual(request.status, "waiting_leader")
 
+    def test_realized_request_counts_at_real_amount(self):
+        # Budget is 1,500,000 for the department; a 1,400,000 request is realized at 100,000.
+        first = self._create_request(amount=1400000.0, user=self.budget_user)
+        first.action_submit()
+        first.with_user(self.user_division_head).action_approval_approve()
+        first.with_user(self.user_finance_manager).action_approval_approve()
+        first.with_user(self.user_finance_staff).action_confirm_transfer()
+        first.line_ids[:1].real_amount = 100000.0
+        receipt = self.env["ir.attachment"].create({
+            "name": "receipt.pdf", "raw": b"%PDF-1.4 receipt",
+            "res_model": "dana.request", "res_id": first.id,
+        })
+        first.receipt_attachment_ids = [(6, 0, receipt.ids)]
+        first.with_user(self.budget_user).action_submit_realization()
+        # Only 100,000 of the first request is spent, so a 1,000,000 request now fits.
+        second = self._create_request(amount=1000000.0, user=self.budget_user)
+        second.action_submit()
+        self.assertEqual(second.status, "waiting_leader")
+
