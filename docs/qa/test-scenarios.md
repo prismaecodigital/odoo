@@ -30,22 +30,58 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-002 | `dana` | 2026-12-10 | Install module: ACL file named `ir.model.access.csv` with legacy `perm_*` columns | ACLs and record-rule domains load from `ir.access.csv` (`operation`, `domain`) | passing | install QA (`-i dana`) | 2026-12-10 |
 | QA-003 | `dana` | 2026-12-10 | Open Cash Requests search view: `<group expand="0" string="Group By">` | Search view validates; group-by filters work | passing | install QA + UI smoke | 2026-12-10 |
 | QA-004 | `dana` | 2026-12-10 | Submit realization with a receipt: attachment created with `datas` | Attachment created with `raw`; realization accepted | passing | `test_full_flow_with_refund` | 2026-12-10 |
-| QA-005 | `dana` | 2026-12-10 | Approve leader stage with several users in the finance/director groups | Activity assigned to the configured finance/director user, not to admin/root | passing | `test_director_step_toggle` | 2026-12-10 |
+| QA-005 | `dana` | 2026-12-10 | Approve leader stage with several users in the finance/director groups | Activity assigned to the configured finance/director user, not to admin/root | passing | `test_department_head_then_division_head`, `test_director_only_for_flagged_division` | 2026-12-11 |
 
 ## Acceptance scenarios (automated)
 
 | ID | Scenario | Expected result | Test |
 | --- | --- | --- | --- |
-| QA-A01 | Submit a draft request | Status `Waiting for Leader`; activity on the requester's manager | `test_submit_assigns_leader_activity` |
-| QA-A02 | Company toggle "Require Director Approval" is off, leader approves | Status jumps to `Waiting for Finance Manager` | `test_director_step_toggle` |
-| QA-A03 | Company toggle "Require Director Approval" is on, leader approves | Status `Waiting for Director`; director approval moves to finance manager | `test_director_step_toggle` |
+| QA-A01 | Submit a draft request | Status `Waiting for Department Head`; activity on the department head | `test_submit_assigns_department_head_activity` |
+| QA-A02 | Senior Living (no director), department head then division head approve | Status jumps to `Waiting for Finance Manager` | `test_department_head_then_division_head`, `test_director_only_for_flagged_division` |
+| QA-A03 | Corporate division (director flag on), leader and division head approve | Status `Waiting for Director`; director approval moves to finance manager | `test_director_only_for_flagged_division` |
 | QA-A04 | Finance confirms the transfer | Advance entry posted: debit Employee Advance, credit Bank/Cash; status `Waiting for User Realization` | `test_full_flow_with_refund` |
 | QA-A05 | Realization spent less than the advance | Settlement: debit Expense + debit Bank (refund), credit Employee Advance | `test_full_flow_with_refund` |
 | QA-A06 | Realization spent more than the advance | Settlement: debit Expense, credit Employee Advance + credit Bank (reimbursement) | `test_settlement_reimburses_overrun` |
 | QA-A07 | Close a settled request | Status `Done`; record cannot be modified or deleted | `test_done_request_is_locked` |
 | QA-A08 | Submit realization without a receipt | Blocked with a validation error | `test_realization_requires_receipt` |
 | QA-A09 | Leader rejects, requester resets | Status `Rejected` then `Draft`; rejection reason cleared | `test_reject_and_reset` |
-| QA-A10 | Requester or another department's leader approves | Blocked with an access/user error | `test_requester_cannot_approve`, `test_leader_cannot_approve_other_department` |
+| QA-A10 | Requester or another department's leader approves | Blocked with an access/user error | `test_requester_cannot_approve`, `test_leader_cannot_approve_other_department`, `test_division_head_cannot_approve_other_division` |
+
+## Acceptance scenarios added in the approval rework (2026-12-11)
+
+| ID | Scenario | Expected result | Test |
+| --- | --- | --- | --- |
+| QA-A11 | Department head is the requester | Own stage skipped; request goes to the division head | `test_department_head_request_skips_own_stage` |
+| QA-A12 | Division head is the requester | Both head stages skipped; request goes to finance manager | `test_division_head_request_skips_own_stages` |
+| QA-A13 | Department has no manager | Falls back to the nearest manager above (division head) | `test_department_without_manager_falls_back_to_division_head` |
+| QA-A14 | Director is also the Corporate division head | Director stage skipped (same person already approved) | `test_director_step_skipped_when_division_head_is_director` |
+| QA-A15 | Department manager changed | Approver on open requests updates | `test_changing_department_manager_updates_approver` |
+| QA-A16 | Department head sees only own department's requests | Other department's requests hidden | `test_department_head_sees_only_own_department` |
+| QA-A17 | Division head sees only own division's requests | Other division's requests hidden | `test_division_head_sees_division_requests` |
+| QA-A18 | Each approval stage is an om_approval request | Stage approved by its approver; refusal rejects the request | `test_refusal_by_approver_rejects_request` |
+| QA-A19 | Dana rejects while a stage is open | Open approval request cancelled | `test_reject_by_dana_cancels_open_approval` |
+| QA-A20 | Submit over the department's planned budget | Blocked with "Budget exceeded" | `test_budget_blocks_request_over_planned` |
+| QA-A21 | Earlier request rejected, then submit again within budget | Second request accepted | `test_rejected_request_frees_budget` |
+| QA-A22 | Department with no budget line submits | Blocked with "No budget covers" | `test_department_without_budget_is_blocked` |
+| QA-A23 | Department renamed | Its analytic account name follows | `test_department_gets_analytic_account` |
+| QA-A24 | Adjustment submitted by a department head | Division head approves, then Director; status `Approved` | `test_adjustment_chain_division_head_then_director` |
+| QA-A25 | Division head is the requester | Division head stage skipped; goes to Director | `test_adjustment_skips_division_head_when_requester` |
+| QA-A26 | Adjustment between departments of different divisions | Blocked with a validation error | `test_adjustment_stays_inside_one_division` |
+| QA-A27 | Approved adjustment moves budget into a department | Request previously over budget is accepted | `test_approved_adjustment_frees_budget` |
+| QA-A28 | Request with two items on two accounts | Total is the sum; settlement debits each item's own account | `test_multi_line_totals_and_settlement_per_account` |
+| QA-A29 | Create a request | Payment voucher `BKK/…` generated; a typed voucher is kept; status history records each change | `test_voucher_numbers_and_status_history` |
+| QA-A30 | Leader approves the realization | Realization voucher `JV/…` generated | `test_realization_voucher_on_approval` |
+
+### QA run record
+
+| Date | Module version | Fresh install (`qa_dana`) | RUKUN upgrade (`-u dana`) |
+| --- | --- | --- | --- |
+| 2026-12-11 | 20.0.1.2.0 | pass: 21 tests, 0 failed, 0 error(s) | pass: exit 0, no errors after restart |
+| 2026-12-11 | 20.0.1.3.0 (om_approval per stage) | pass: 23 tests, 0 failed, 0 error(s) | pass: exit 0, no errors after restart |
+| 2026-12-11 | 20.0.1.4.0 (department analytic + budget check) | pass: 27 tests, 0 failed, 0 error(s) | pass: exit 0; migration backfilled 7 departments |
+| 2026-12-11 | 20.0.1.5.0 (budget adjustments) | pass: 31 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-11 | 20.0.1.6.0 (request items, per-item budget and settlement) | pass: 32 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN had 0 requests, no data migration needed |
+| 2026-12-11 | 20.0.1.7.0 (Phase 1: BKK/JV numbers, history, documents) | pass: 34 tests, 0 failed, 0 error(s) | pass: exit 0 |
 
 ## Entry template
 

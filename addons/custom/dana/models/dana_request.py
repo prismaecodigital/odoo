@@ -3,12 +3,13 @@ from odoo.exceptions import UserError
 
 DANA_STATUS = [
     ("draft", "Draft"),
-    ("waiting_leader", "Waiting for Leader"),
+    ("waiting_leader", "Waiting for Department Head"),
+    ("waiting_division_head", "Waiting for Division Head"),
     ("waiting_director", "Waiting for Director"),
     ("waiting_finance_manager", "Waiting for Finance Manager"),
     ("waiting_finance_process", "Waiting for Finance Process"),
     ("waiting_user_realization", "Waiting for User Realization"),
-    ("waiting_leader_realization", "Waiting for Leader"),
+    ("waiting_leader_realization", "Waiting for Department Head"),
     ("waiting_finance_settlement", "Waiting for Finance"),
     ("done", "Done"),
     ("rejected", "Rejected"),
@@ -21,11 +22,29 @@ REALIZED_STATUSES = (
     "done",
 )
 
+# Each approval stage is one om_approval request, using the flow of the same name in data/approval_flows.xml.
+APPROVAL_FLOW_XMLIDS = {
+    "waiting_leader": "dana.approval_flow_leader",
+    "waiting_division_head": "dana.approval_flow_division_head",
+    "waiting_director": "dana.approval_flow_director",
+    "waiting_finance_manager": "dana.approval_flow_finance_manager",
+    "waiting_leader_realization": "dana.approval_flow_realization",
+}
+
+# Stage -> (approver field, approval date field), written when the stage is approved.
+STAGE_FIELDS = {
+    "waiting_leader": ("leader_user_id", "leader_approval_date"),
+    "waiting_division_head": ("division_head_user_id", "division_head_approval_date"),
+    "waiting_director": ("director_user_id", "director_approval_date"),
+    "waiting_finance_manager": ("finance_manager_user_id", "finance_manager_approval_date"),
+    "waiting_leader_realization": ("realization_leader_user_id", "realization_leader_approval_date"),
+}
+
 
 class DanaRequest(models.Model):
     _name = "dana.request"
     _description = "Cash Outflow Request"
-    _inherit = ["mail.thread", "mail.activity.mixin"]
+    _inherit = ["approval.mixin"]  # brings mail.thread and mail.activity.mixin
     _order = "request_date desc, id desc"
     _check_company_auto = True
 
@@ -65,6 +84,30 @@ class DanaRequest(models.Model):
         readonly=True,
         tracking=True,
     )
+    division_id = fields.Many2one(
+        "hr.department",
+        string="Division",
+        compute="_compute_approvers",
+        store=True,
+        readonly=True,
+        index=True,
+    )
+    approver_leader_id = fields.Many2one(
+        "res.users",
+        string="Department Head (approver)",
+        compute="_compute_approvers",
+        store=True,
+        readonly=True,
+        help="The nearest manager above the request's department.",
+    )
+    approver_division_head_id = fields.Many2one(
+        "res.users",
+        string="Division Head (approver)",
+        compute="_compute_approvers",
+        store=True,
+        readonly=True,
+        help="The manager of the division node the request belongs to.",
+    )
     request_date = fields.Date(
         default=fields.Date.context_today,
         required=True,
@@ -72,15 +115,18 @@ class DanaRequest(models.Model):
     )
     purpose = fields.Text(required=True)
 
+    line_ids = fields.One2many("dana.request.line", "request_id", string="Items", copy=True)
     amount_requested = fields.Monetary(
+        compute="_compute_amounts",
+        store=True,
         currency_field="currency_id",
-        required=True,
         tracking=True,
     )
     amount_realized = fields.Monetary(
+        compute="_compute_amounts",
+        store=True,
         currency_field="currency_id",
         tracking=True,
-        copy=False,
     )
     difference = fields.Monetary(
         compute="_compute_difference",
@@ -90,9 +136,10 @@ class DanaRequest(models.Model):
         help="Positive: refund due to the company. Negative: reimbursement due to the employee.",
     )
     director_required = fields.Boolean(
-        related="company_id.dana_require_director",
+        compute="_compute_director_required",
         string="Director Approval Required",
         readonly=True,
+        help="Only requests from a division flagged for director approval (e.g. Corporate).",
     )
 
     bank_name = fields.Char(string="Bank")
@@ -110,6 +157,59 @@ class DanaRequest(models.Model):
         copy=False,
     )
 
+    code_voucher = fields.Char(
+        string="Payment Voucher (BKK)",
+        copy=False,
+        tracking=True,
+        help="Generated on create when left empty. A voucher number typed by the user is kept.",
+    )
+    code_voucher_lrd = fields.Char(
+        string="Realization Voucher (JV)",
+        readonly=True,
+        copy=False,
+        tracking=True,
+        help="Generated when the realization is approved.",
+    )
+    transact_type = fields.Selection(
+        [("CASH", "Cash"), ("TRANSFER", "Transfer")],
+        string="Transaction Type",
+        required=True,
+        default="TRANSFER",
+        tracking=True,
+    )
+    klasifikasi = fields.Selection(
+        [
+            ("Operasional", "Operasional"),
+            ("Hutang_Supplier", "Supplier Payable"),
+            ("Hutang_NonSupplier", "Non-Supplier Payable"),
+            ("COGS-MC", "COGS-MC"),
+            ("COGS-LC", "COGS-LC"),
+        ],
+        string="Classification",
+        required=True,
+        default="Operasional",
+        tracking=True,
+    )
+    lampiran_ids = fields.Many2many(
+        "ir.attachment",
+        "dana_request_lampiran_rel",
+        "request_id",
+        "attachment_id",
+        string="Supporting Documents",
+        copy=False,
+    )
+    bukti_transfer_ids = fields.Many2many(
+        "ir.attachment",
+        "dana_request_bukti_transfer_rel",
+        "request_id",
+        "attachment_id",
+        string="Transfer Proof",
+        copy=False,
+    )
+    history_ids = fields.One2many(
+        "dana.status.history", "request_id", string="Status History", copy=False
+    )
+
     journal_id = fields.Many2one(
         "account.journal",
         string="Cash/Bank Journal",
@@ -124,13 +224,6 @@ class DanaRequest(models.Model):
         check_company=True,
         default=lambda self: self._default_account("advance"),
     )
-    expense_account_id = fields.Many2one(
-        "account.account",
-        string="Expense Account",
-        required=True,
-        check_company=True,
-        default=lambda self: self._default_account("expense"),
-    )
     advance_move_id = fields.Many2one(
         "account.move",
         string="Cash Advance Entry",
@@ -144,10 +237,15 @@ class DanaRequest(models.Model):
         copy=False,
     )
 
+    # Who actually approved each stage (set when the stage is approved).
     leader_user_id = fields.Many2one(
-        "res.users", string="Approved by Leader", readonly=True, copy=False, tracking=True
+        "res.users", string="Approved by Department Head", readonly=True, copy=False, tracking=True
     )
     leader_approval_date = fields.Datetime(readonly=True, copy=False, tracking=True)
+    division_head_user_id = fields.Many2one(
+        "res.users", string="Approved by Division Head", readonly=True, copy=False, tracking=True
+    )
+    division_head_approval_date = fields.Datetime(readonly=True, copy=False, tracking=True)
     director_user_id = fields.Many2one(
         "res.users", string="Approved by Director", readonly=True, copy=False, tracking=True
     )
@@ -222,6 +320,81 @@ class DanaRequest(models.Model):
             )
             request.department_id = employee.department_id
 
+    @api.depends(
+        "department_id",
+        "department_id.parent_id",
+        "department_id.manager_id",
+        "department_id.manager_id.user_id",
+    )
+    def _compute_approvers(self):
+        for request in self:
+            leader, division, head = self._resolve_approvers(request.department_id)
+            request.approver_leader_id = leader
+            request.division_id = division
+            request.approver_division_head_id = head
+
+    @api.model
+    def _resolve_approvers(self, department):
+        """Department head = nearest manager from the department upward.
+        Division head = manager of the top-level node of the department's tree."""
+        User = self.env["res.users"]
+        if not department:
+            return User, self.env["hr.department"], User
+        department = department.sudo()
+        leader = User
+        node = department
+        while node and not leader:
+            leader = node.manager_id.user_id
+            node = node.parent_id
+        division = department
+        while division.parent_id:
+            division = division.parent_id
+        head = division.manager_id.user_id
+        return leader, division, head
+
+    @api.depends("division_id.dana_requires_director")
+    def _compute_director_required(self):
+        for request in self:
+            request.director_required = bool(request.division_id.dana_requires_director)
+
+    director_approver_id = fields.Many2one(
+        "res.users", compute="_compute_stage_approvers", readonly=True,
+        help="Approver of the director stage (Corporate division only).",
+    )
+    finance_manager_approver_id = fields.Many2one(
+        "res.users", compute="_compute_stage_approvers", readonly=True,
+    )
+    finance_staff_approver_id = fields.Many2one(
+        "res.users", compute="_compute_stage_approvers", readonly=True,
+    )
+    realization_approver_id = fields.Many2one(
+        "res.users", compute="_compute_stage_approvers", readonly=True,
+        help="Verifies the receipts: the department head, or the division head when the department head "
+             "is the requester.",
+    )
+
+    @api.depends(
+        "company_id",
+        "requester_id",
+        "division_id",
+        "approver_leader_id",
+        "approver_division_head_id",
+    )
+    def _compute_stage_approvers(self):
+        for request in self:
+            request.director_approver_id = (
+                request._get_director_user() if request.director_required else False
+            )
+            request.finance_manager_approver_id = request._get_finance_manager_user()
+            request.finance_staff_approver_id = request._get_finance_staff_user()
+            request.realization_approver_id = request._realization_approver()
+
+    @api.depends("line_ids.amount", "line_ids.real_amount")
+    def _compute_amounts(self):
+        for request in self:
+            request.amount_requested = sum(request.line_ids.mapped("amount"))
+            request.amount_realized = sum(request.line_ids.mapped("real_amount"))
+
     @api.depends("amount_requested", "amount_realized", "status")
     def _compute_difference(self):
         for request in self:
@@ -234,10 +407,21 @@ class DanaRequest(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        sequence = self.env["ir.sequence"]
         for vals in vals_list:
             if vals.get("name", "/") == "/":
-                vals["name"] = self.env["ir.sequence"].next_by_code("dana.request") or "/"
-        return super().create(vals_list)
+                vals["name"] = sequence.next_by_code("dana.request") or "/"
+            if not vals.get("code_voucher"):
+                vals["code_voucher"] = sequence.next_by_code(
+                    "dana.request.voucher",
+                    sequence_date=fields.Date.to_date(vals.get("request_date"))
+                    or fields.Date.context_today(self),
+                ) or False
+        requests = super().create(vals_list)
+        self.env["dana.status.history"].sudo().create([
+            {"request_id": request.id, "to_status": request.status} for request in requests
+        ])
+        return requests
 
     # ------------------------------------------------------------------
     # Workflow helpers
@@ -275,31 +459,6 @@ class DanaRequest(models.Model):
             note=_("Request %(name)s: %(purpose)s", name=self.name, purpose=self.purpose or ""),
         )
 
-    def _get_leader_user(self):
-        self.ensure_one()
-        employee = (
-            self.env["hr.employee"]
-            .sudo()
-            .search(
-                [
-                    ("user_id", "=", self.requester_id.id),
-                    ("company_id", "=", self.company_id.id),
-                ],
-                limit=1,
-            )
-        )
-        if not employee:
-            raise UserError(_("The requester is not linked to an employee record."))
-        leader_employee = employee.parent_id or employee.department_id.manager_id
-        if not leader_employee or not leader_employee.user_id:
-            raise UserError(
-                _(
-                    "No department head is linked to a user. Set the requester's manager "
-                    "(or the department manager) with a linked user."
-                )
-            )
-        return leader_employee.user_id
-
     def _get_group_user(self, xmlid):
         group = self.env.ref(xmlid, raise_if_not_found=False)
         if not group:
@@ -331,8 +490,73 @@ class DanaRequest(models.Model):
             "dana.group_dana_finance_staff"
         )
 
+    def _approval_stages(self):
+        """Ordered approval stages before finance: (status, approver)."""
+        self.ensure_one()
+        stages = [
+            ("waiting_leader", self.approver_leader_id),
+            ("waiting_division_head", self.approver_division_head_id),
+        ]
+        if self.director_required:
+            stages.append(("waiting_director", self.director_approver_id))
+        return stages
+
+    def _next_approval_step(self, after=None):
+        """The next stage that applies: a stage is skipped when its approver is missing,
+        is the requester, or already approved an earlier stage of this request."""
+        self.ensure_one()
+        seen = {self.requester_id.id}
+        seen |= {
+            user.id
+            for user in (self.leader_user_id, self.division_head_user_id, self.director_user_id)
+            if user
+        }
+        started = after is None
+        for status, approver in self._approval_stages():
+            if not started:
+                started = status == after
+                continue
+            if approver and approver.id not in seen:
+                return status, approver
+        return None
+
+    def _start_stage(self, status, approver):
+        """Open the approval stage `status`: one om_approval request, approved by `approver`."""
+        self.ensure_one()
+        if not approver:
+            raise UserError(
+                _("No approver is set for the step '%s'.", self._status_label(status))
+            )
+        flow = self.env.ref(APPROVAL_FLOW_XMLIDS[status])
+        self.activity_ids.unlink()
+        self.write({"status": status, "approval_state": "to_approve"})
+        self.env["approval.request"].with_user(self.requester_id)._request(self, flow)
+        self.message_post(body=_("Waiting for %s.", self._status_label(status)))
+
+    def _advance_approval(self, after=None):
+        self.ensure_one()
+        step = self._next_approval_step(after)
+        if step:
+            self._start_stage(*step)
+        else:
+            self._start_stage("waiting_finance_manager", self.finance_manager_approver_id)
+
+    def _realization_approver(self):
+        """Realization is verified by the department head, or the division head when the
+        department head is the requester."""
+        self.ensure_one()
+        for user in (self.approver_leader_id, self.approver_division_head_id):
+            if user and user != self.requester_id:
+                return user
+        return self.env["res.users"]
+
+    def _cancel_open_approvals(self):
+        """Withdraw the approval stage waiting now, e.g. when the request is rejected."""
+        for request in self.sudo().approval_request_ids.filtered(lambda r: r.state == "to_approve"):
+            request.with_user(request.requester_id).sudo().action_cancel()
+
     # ------------------------------------------------------------------
-    # Stage 1-3: request and approvals
+    # Stage 1: submit (approvals 1-4 run in om_approval)
     # ------------------------------------------------------------------
 
     def action_submit(self):
@@ -341,72 +565,144 @@ class DanaRequest(models.Model):
         self._ensure_status("draft")
         if not self.requester_id:
             raise UserError(_("Your user is not linked to an employee record."))
-        if self.amount_requested <= 0:
-            raise UserError(_("The requested amount must be greater than zero."))
-        leader = self._get_leader_user()
-        self.write({"status": "waiting_leader"})
-        self._schedule_activity(leader, _("Approve cash request %s", self.name))
+        if not self.line_ids:
+            raise UserError(_("Add at least one item to the request."))
+        if any(line.amount <= 0 for line in self.line_ids):
+            raise UserError(_("Every item must have an amount greater than zero."))
+        if not self.approver_leader_id and not self.approver_division_head_id:
+            raise UserError(
+                _(
+                    "No approver is set for the department of this request. Set a manager "
+                    "on the department or its division."
+                )
+            )
+        self._check_budget()
         self.message_post(body=_("Submitted for approval."))
+        self._advance_approval()
 
-    def action_approve_leader(self):
+    def _check_budget(self):
+        """Each item must fit the planned budget of the department for its expense account in the
+        budget period. Requests in progress or approved count; rejected, cancelled and draft
+        requests do not. Items on the same account are checked together."""
         self.ensure_one()
-        self._check_group("dana.group_dana_leader")
-        self._ensure_status("waiting_leader")
-        self.write(
-            {
-                "leader_user_id": self.env.user.id,
-                "leader_approval_date": fields.Datetime.now(),
-            }
+        account = self.department_id.analytic_account_id
+        if not account:
+            raise UserError(
+                _("Department %s has no budget account yet.", self.department_id.name)
+            )
+        by_account = {}
+        for line in self.line_ids:
+            by_account[line.account_id] = by_account.get(line.account_id, 0.0) + line.amount
+        for expense_account, requested in by_account.items():
+            self._check_budget_account(account, expense_account, requested)
+
+    def _check_budget_account(self, account, expense_account, requested):
+        lines = self.env["account.budget.line"].sudo().search([
+            ("analytic_account_id", "=", account.id),
+            ("budget_state", "in", ("confirm", "validate", "done")),
+            ("position_id.account_ids", "in", expense_account.ids),
+            ("date_from", "<=", self.request_date),
+            ("date_to", ">=", self.request_date),
+        ])
+        if not lines:
+            raise UserError(
+                _(
+                    "No budget covers %(department)s for account %(account)s on %(date)s.",
+                    department=self.department_id.name,
+                    account=expense_account.display_name,
+                    date=self.request_date,
+                )
+            )
+        adjustments = self.env["dana.budget.adjustment"].sudo().search([
+            ("status", "=", "approved"),
+            ("expense_account_id", "=", expense_account.id),
+            ("date_from", "<=", self.request_date),
+            ("date_to", ">=", self.request_date),
+        ])
+        adjustment_in = sum(
+            adjustments.filtered(lambda a: a.target_department_id == self.department_id).mapped("amount"))
+        adjustment_out = sum(
+            adjustments.filtered(lambda a: a.source_department_id == self.department_id).mapped("amount"))
+        planned = sum(lines.mapped("planned_amount")) + adjustment_in - adjustment_out
+        committed = sum(
+            self.env["dana.request.line"].sudo().search([
+                ("request_id.department_id", "=", self.department_id.id),
+                ("account_id", "=", expense_account.id),
+                ("request_id.request_date", ">=", min(lines.mapped("date_from"))),
+                ("request_id.request_date", "<=", max(lines.mapped("date_to"))),
+                ("request_id.status", "not in", ("draft", "rejected", "cancelled")),
+                ("request_id", "!=", self.id),
+            ]).mapped("amount")
         )
-        if self.director_required:
-            director = self._get_director_user()
-            self.write({"status": "waiting_director"})
-            self._schedule_activity(
-                director, _("Director approval required for %s", self.name)
-            )
-            self.message_post(body=_("Approved by department head. Waiting for director."))
-        else:
-            manager = self._get_finance_manager_user()
-            self.write({"status": "waiting_finance_manager"})
-            self._schedule_activity(
-                manager, _("Finance manager approval for %s", self.name)
-            )
-            self.message_post(
-                body=_(
-                    "Approved by department head. Director approval is disabled, "
-                    "forwarded to finance manager."
+        available = planned - committed
+        if self.currency_id.round(requested) > self.currency_id.round(available):
+            raise UserError(
+                _(
+                    "Budget exceeded for %(department)s on %(account)s: %(available).2f left of "
+                    "%(planned).2f planned, requested %(requested).2f.",
+                    department=self.department_id.name,
+                    account=expense_account.display_name,
+                    available=available,
+                    planned=planned,
+                    requested=requested,
                 )
             )
 
-    def action_approve_director(self):
-        self.ensure_one()
-        self._check_group("dana.group_dana_director")
-        self._ensure_status("waiting_director")
-        self.write(
-            {
-                "director_user_id": self.env.user.id,
-                "director_approval_date": fields.Datetime.now(),
-            }
-        )
-        manager = self._get_finance_manager_user()
-        self.write({"status": "waiting_finance_manager"})
-        self._schedule_activity(manager, _("Finance manager approval for %s", self.name))
-        self.message_post(body=_("Approved by director. Waiting for finance manager."))
+    # ------------------------------------------------------------------
+    # Approval hooks (called by om_approval when a stage is approved or refused)
+    # ------------------------------------------------------------------
 
-    def action_approve_finance_manager(self):
-        self.ensure_one()
-        self._check_group("dana.group_dana_finance_manager")
-        self._ensure_status("waiting_finance_manager")
-        self.write(
-            {
-                "finance_manager_user_id": self.env.user.id,
-                "finance_manager_approval_date": fields.Datetime.now(),
-            }
-        )
-        staff = self._get_finance_staff_user()
-        self.write({"status": "waiting_finance_process"})
-        self._schedule_activity(staff, _("Prepare transfer for %s", self.name))
-        self.message_post(body=_("Approved by finance manager. Waiting for transfer."))
+    def _on_approval_approved(self, request):
+        stage = self.status
+        if stage in STAGE_FIELDS:
+            user_field, date_field = STAGE_FIELDS[stage]
+            self.write({user_field: self.env.user.id, date_field: fields.Datetime.now()})
+        if stage in ("waiting_leader", "waiting_division_head", "waiting_director"):
+            self.message_post(body=_("Approved by %s.", self.env.user.name))
+            self._advance_approval(after=stage)
+        elif stage == "waiting_finance_manager":
+            self.write({"status": "waiting_finance_process", "approval_state": "approved"})
+            self.message_post(body=_("Approved by finance manager. Waiting for transfer."))
+            self._schedule_activity(
+                self.finance_staff_approver_id, _("Prepare transfer for %s", self.name)
+            )
+        elif stage == "waiting_leader_realization":
+            self.write({
+                "status": "waiting_finance_settlement",
+                "approval_state": "approved",
+                "code_voucher_lrd": self.env["ir.sequence"].next_by_code(
+                    "dana.request.jv", sequence_date=fields.Date.context_today(self)
+                ),
+            })
+            self.message_post(body=_("Receipts verified. Waiting for finance settlement."))
+            self._schedule_activity(
+                self.finance_staff_approver_id, _("Settle cash request %s", self.name)
+            )
+
+    def _on_approval_refused(self, request):
+        refusal = request.line_ids.filtered(lambda line: line.state == "refused")[:1]
+        reason = refusal.note or _("no reason given")
+        self.write({
+            "status": "rejected",
+            "approval_state": "refused",
+            "rejection_reason": reason,
+        })
+        self.activity_ids.unlink()
+        if self.requester_id:
+            self._schedule_activity(
+                self.requester_id, _("Request %s was rejected", self.name)
+            )
+        self.message_post(body=_("Rejected: %s", reason))
+
+    def _on_approval_cancelled(self, request):
+        # The approval was withdrawn by dana (reject or cancel); the status is set there.
+        pass
+
+    def _on_approval_reset(self):
+        pass
+
+    def action_approval_submit(self):
+        raise UserError(_("Use the Submit button on the request."))
 
     # ------------------------------------------------------------------
     # Stage 4-5: disbursement
@@ -489,18 +785,15 @@ class DanaRequest(models.Model):
         self.ensure_one()
         self._check_group("dana.group_dana_user")
         self._ensure_status("waiting_user_realization")
-        if self.amount_realized < 0:
-            raise UserError(_("The realized amount cannot be negative."))
+        if any(line.real_amount < 0 for line in self.line_ids):
+            raise UserError(_("A realized amount cannot be negative."))
         if not self.receipt_attachment_ids:
             raise UserError(_("Attach at least one receipt before submitting."))
-        leader = self._get_leader_user()
-        self.write(
-            {
-                "status": "waiting_leader_realization",
-                "realization_date": fields.Date.context_today(self),
-            }
-        )
-        self._schedule_activity(leader, _("Verify receipts for %s", self.name))
+        if not self.realization_approver_id:
+            raise UserError(
+                _("No department head or division head is available to verify this realization.")
+            )
+        self.write({"realization_date": fields.Date.context_today(self)})
         self.message_post(
             body=_(
                 "Realization submitted. Spent: %(spent).2f, difference: %(diff).2f.",
@@ -510,25 +803,7 @@ class DanaRequest(models.Model):
                 ),
             )
         )
-
-    def action_approve_realization(self):
-        self.ensure_one()
-        self._check_group("dana.group_dana_leader")
-        self._ensure_status("waiting_leader_realization")
-        self.write(
-            {
-                "realization_leader_user_id": self.env.user.id,
-                "realization_leader_approval_date": fields.Datetime.now(),
-            }
-        )
-        staff = self._get_finance_staff_user()
-        self.write({"status": "waiting_finance_settlement"})
-        self._schedule_activity(staff, _("Settle cash request %s", self.name))
-        self.message_post(body=_("Receipts verified. Waiting for finance settlement."))
-
-    # ------------------------------------------------------------------
-    # Stage 8-9: settlement and closing
-    # ------------------------------------------------------------------
+        self._start_stage("waiting_leader_realization", self.realization_approver_id)
 
     def action_close(self):
         self.ensure_one()
@@ -562,19 +837,21 @@ class DanaRequest(models.Model):
                 )
             )
         partner = self.requester_id.partner_id
-        requested = self.currency_id.round(self.amount_requested)
-        realized = self.currency_id.round(self.amount_realized)
+        requested = self.currency_id.round(sum(self.line_ids.mapped("amount")))
+        realized = self.currency_id.round(sum(self.line_ids.mapped("real_amount")))
         variance = self.currency_id.round(requested - realized)
         lines = [
             fields.Command.create(
                 {
-                    "name": _("Expense settlement %s", self.name),
-                    "account_id": self.expense_account_id.id,
-                    "debit": realized,
+                    "name": _("Expense settlement %(name)s: %(item)s", name=self.name, item=line.name),
+                    "account_id": line.account_id.id,
+                    "debit": self.currency_id.round(line.real_amount),
                     "credit": 0.0,
                     "partner_id": partner.id if partner else False,
                 }
-            ),
+            )
+            for line in self.line_ids.filtered(lambda line: line.real_amount)
+        ] + [
             fields.Command.create(
                 {
                     "name": _("Clear employee advance %s", self.name),
@@ -641,6 +918,7 @@ class DanaRequest(models.Model):
             )
         if not self.rejection_reason:
             raise UserError(_("Please fill in the rejection reason."))
+        self._cancel_open_approvals()
         self.write({"status": "rejected"})
         self.activity_ids.unlink()
         if self.requester_id:
@@ -678,7 +956,19 @@ class DanaRequest(models.Model):
                         name=request.name,
                     )
                 )
-        return super().write(vals)
+        previous = {request.id: request.status for request in self} if "status" in vals else {}
+        res = super().write(vals)
+        if previous:
+            self.env["dana.status.history"].sudo().create([
+                {
+                    "request_id": request.id,
+                    "from_status": previous[request.id],
+                    "to_status": request.status,
+                }
+                for request in self
+                if previous[request.id] != request.status
+            ])
+        return res
 
     def unlink(self):
         for request in self:

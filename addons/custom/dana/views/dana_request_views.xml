@@ -32,16 +32,10 @@
                     <button name="action_submit" type="object" string="Submit"
                             class="btn-primary" invisible="status != 'draft'"
                             groups="dana.group_dana_user"/>
-                    <button name="action_approve_leader" type="object" string="Approve (Leader)"
-                            class="btn-primary" invisible="status != 'waiting_leader'"
-                            groups="dana.group_dana_leader"/>
-                    <button name="action_approve_director" type="object" string="Approve (Director)"
-                            class="btn-primary" invisible="status != 'waiting_director'"
-                            groups="dana.group_dana_director"/>
-                    <button name="action_approve_finance_manager" type="object"
-                            string="Approve (Finance Manager)" class="btn-primary"
-                            invisible="status != 'waiting_finance_manager'"
-                            groups="dana.group_dana_finance_manager"/>
+                    <button name="action_approval_approve" type="object" string="Approve"
+                            class="btn-primary" invisible="not can_approve"/>
+                    <button name="action_approval_open_refuse" type="object" string="Refuse"
+                            invisible="not can_approve"/>
                     <button name="action_confirm_transfer" type="object" string="Confirm Transfer"
                             class="btn-primary" invisible="status != 'waiting_finance_process'"
                             groups="dana.group_dana_finance_staff"/>
@@ -49,10 +43,6 @@
                             string="Submit Realization" class="btn-primary"
                             invisible="status != 'waiting_user_realization'"
                             groups="dana.group_dana_user"/>
-                    <button name="action_approve_realization" type="object"
-                            string="Approve Realization" class="btn-primary"
-                            invisible="status != 'waiting_leader_realization'"
-                            groups="dana.group_dana_leader"/>
                     <button name="action_close" type="object" string="Close"
                             class="btn-primary" invisible="status != 'waiting_finance_settlement'"
                             groups="dana.group_dana_finance_staff"/>
@@ -65,7 +55,7 @@
                             invisible="status not in ('draft', 'rejected')"
                             groups="dana.group_dana_user"/>
                     <field name="status" widget="statusbar"
-                           statusbar_visible="draft,waiting_leader,waiting_director,waiting_finance_manager,waiting_finance_process,waiting_user_realization,waiting_leader_realization,waiting_finance_settlement,done"/>
+                           statusbar_visible="draft,waiting_leader,waiting_division_head,waiting_director,waiting_finance_manager,waiting_finance_process,waiting_user_realization,waiting_leader_realization,waiting_finance_settlement,done"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -80,17 +70,39 @@
                         </group>
                         <group string="Amount">
                             <field name="currency_id" invisible="1"/>
-                            <field name="amount_requested" readonly="status != 'draft'"/>
-                            <field name="amount_realized"
-                                   readonly="status != 'waiting_user_realization'"/>
+                            <field name="amount_requested" readonly="1"/>
+                            <field name="amount_realized" readonly="1"/>
                             <field name="difference"/>
+                            <field name="division_id"/>
+                            <field name="approver_leader_id"/>
+                            <field name="approver_division_head_id"/>
                             <field name="director_required"/>
+                            <field name="approver_user_ids" widget="many2many_tags" readonly="1"/>
                         </group>
                     </group>
                     <notebook>
+                        <page string="Items" name="items">
+                            <field name="line_ids" readonly="status != 'draft'">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="account_id"/>
+                                    <field name="amount"/>
+                                    <field name="real_amount"
+                                           readonly="parent.status != 'waiting_user_realization'"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
                         <page string="Request" name="request">
                             <field name="purpose" readonly="status != 'draft'"
                                    placeholder="Purpose of the cash outflow..."/>
+                            <group string="Voucher">
+                                <field name="code_voucher" readonly="status != 'draft'"/>
+                                <field name="code_voucher_lrd"/>
+                                <field name="transact_type" readonly="status != 'draft'"/>
+                                <field name="klasifikasi" readonly="status != 'draft'"/>
+                            </group>
                             <group string="Bank Details">
                                 <field name="bank_name"
                                        readonly="status not in ('draft', 'waiting_finance_process')"/>
@@ -99,6 +111,26 @@
                                 <field name="bank_account_holder"
                                        readonly="status not in ('draft', 'waiting_finance_process')"/>
                             </group>
+                        </page>
+                        <page string="Documents" name="documents">
+                            <group string="Supporting Documents">
+                                <field name="lampiran_ids" widget="many2many_binary"
+                                       readonly="status != 'draft'" nolabel="1"/>
+                            </group>
+                            <group string="Transfer Proof">
+                                <field name="bukti_transfer_ids" widget="many2many_binary"
+                                       readonly="status != 'waiting_finance_process'" nolabel="1"/>
+                            </group>
+                        </page>
+                        <page string="History" name="history">
+                            <field name="history_ids" readonly="1">
+                                <list>
+                                    <field name="date"/>
+                                    <field name="user_id"/>
+                                    <field name="from_status"/>
+                                    <field name="to_status"/>
+                                </list>
+                            </field>
                         </page>
                         <page string="Realization" name="realization"
                               invisible="status in ('draft', 'waiting_leader', 'waiting_director', 'waiting_finance_manager', 'waiting_finance_process')">
@@ -116,7 +148,6 @@
                                 <group string="Configuration">
                                     <field name="journal_id" readonly="status != 'draft'"/>
                                     <field name="advance_account_id" readonly="status != 'draft'"/>
-                                    <field name="expense_account_id" readonly="status != 'draft'"/>
                                 </group>
                                 <group string="Journal Entries">
                                     <field name="advance_move_id"/>

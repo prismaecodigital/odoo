@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_dana_budget_adjustment_list" model="ir.ui.view">
+        <field name="name">dana.budget.adjustment.list</field>
+        <field name="model">dana.budget.adjustment</field>
+        <field name="arch" type="xml">
+            <list string="Budget Adjustments">
+                <field name="name"/>
+                <field name="requester_id"/>
+                <field name="division_id"/>
+                <field name="source_department_id"/>
+                <field name="target_department_id"/>
+                <field name="expense_account_id"/>
+                <field name="amount"/>
+                <field name="status" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_dana_budget_adjustment_form" model="ir.ui.view">
+        <field name="name">dana.budget.adjustment.form</field>
+        <field name="model">dana.budget.adjustment</field>
+        <field name="arch" type="xml">
+            <form string="Budget Adjustment">
+                <header>
+                    <button name="action_submit" type="object" string="Submit"
+                            class="btn-primary" invisible="status != 'draft'"/>
+                    <button name="action_approval_approve" type="object" string="Approve"
+                            class="btn-primary" invisible="not can_approve"/>
+                    <button name="action_approval_open_refuse" type="object" string="Refuse"
+                            invisible="not can_approve"/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            invisible="status not in ('draft', 'waiting_division_head', 'waiting_director')"/>
+                    <field name="status" widget="statusbar"
+                           statusbar_visible="draft,waiting_division_head,waiting_director,approved"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="requester_id"/>
+                            <field name="division_id"/>
+                            <field name="source_department_id"/>
+                            <field name="target_department_id"/>
+                        </group>
+                        <group>
+                            <field name="expense_account_id"/>
+                            <field name="amount"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                        </group>
+                    </group>
+                    <field name="reason"/>
+                    <group string="Approval">
+                        <field name="approver_division_head_id"/>
+                        <field name="director_approver_id"/>
+                        <field name="approver_user_ids" widget="many2many_tags" readonly="1"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_dana_budget_adjustment" model="ir.actions.act_window">
+        <field name="name">Budget Adjustments</field>
+        <field name="res_model">dana.budget.adjustment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+</odoo>

@@ -1,4 +1,5 @@
-from odoo.exceptions import UserError
+from odoo import fields
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
 
@@ -18,17 +19,13 @@ class TestDanaRequest(TransactionCase):
             "DANA6100", "Operating Expense (QA)", "expense"
         )
         cls.journal = cls._create_journal()
-        cls.company.write(
-            {
-                "dana_require_director": False,
-                "dana_advance_account_id": cls.advance_account.id,
-                "dana_expense_account_id": cls.expense_account.id,
-                "dana_journal_id": cls.journal.id,
-            }
-        )
 
+        # Users
         cls.user_requester = cls._create_user("dana_requester", ["dana.group_dana_user"])
         cls.user_leader = cls._create_user("dana_leader", ["dana.group_dana_leader"])
+        cls.user_division_head = cls._create_user(
+            "dana_division_head", ["dana.group_dana_leader"]
+        )
         cls.user_director = cls._create_user("dana_director", ["dana.group_dana_director"])
         cls.user_finance_manager = cls._create_user(
             "dana_finance_manager", ["dana.group_dana_finance_manager"]
@@ -36,41 +33,92 @@ class TestDanaRequest(TransactionCase):
         cls.user_finance_staff = cls._create_user(
             "dana_finance_staff", ["dana.group_dana_finance_staff"]
         )
+        cls.user_corp_head = cls._create_user("dana_corp_head", ["dana.group_dana_leader"])
+        cls.user_corp_leader = cls._create_user("dana_corp_leader", ["dana.group_dana_leader"])
+        cls.user_corp_staff = cls._create_user("dana_corp_staff", ["dana.group_dana_user"])
 
-        cls.leader_employee = cls.env["hr.employee"].create(
+        cls.company.write(
             {
-                "name": "Dana Leader",
-                "user_id": cls.user_leader.id,
-                "company_id": cls.company.id,
+                "dana_advance_account_id": cls.advance_account.id,
+                "dana_expense_account_id": cls.expense_account.id,
+                "dana_journal_id": cls.journal.id,
+                "dana_director_user_id": cls.user_director.id,
+                "dana_finance_manager_user_id": cls.user_finance_manager.id,
+                "dana_finance_staff_user_id": cls.user_finance_staff.id,
             }
         )
-        cls.requester_employee = cls.env["hr.employee"].create(
-            {
-                "name": "Dana Requester",
-                "user_id": cls.user_requester.id,
-                "parent_id": cls.leader_employee.id,
-                "company_id": cls.company.id,
-            }
+
+        # Organisation: Senior Living (division) > QA Department (dept) and a department
+        # without a manager; Corporate (division, director required) > Corporate Ops.
+        cls.division = cls._create_department("QA Senior Living")
+        cls.leader_employee = cls._create_employee("Dana Leader", cls.user_leader)
+        cls.department = cls._create_department(
+            "Dana QA Department", parent=cls.division, manager=cls.leader_employee
         )
-        cls.department = cls.env["hr.department"].create(
-            {
-                "name": "Dana QA Department",
-                "company_id": cls.company.id,
-                "manager_id": cls.leader_employee.id,
-            }
+        cls.division_head_employee = cls._create_employee(
+            "Dana Division Head", cls.user_division_head, department=cls.division
         )
-        cls.requester_employee.write({"department_id": cls.department.id})
+        cls.division.manager_id = cls.division_head_employee
+        cls.leader_employee.department_id = cls.department
+        cls.requester_employee = cls._create_employee(
+            "Dana Requester", cls.user_requester, department=cls.department
+        )
+        cls.no_manager_department = cls._create_department(
+            "QA Department Without Manager", parent=cls.division
+        )
+        cls.no_manager_requester = cls._create_user("dana_no_manager", ["dana.group_dana_user"])
+        cls._create_employee(
+            "No Manager Requester", cls.no_manager_requester, department=cls.no_manager_department
+        )
+
+        cls.corporate = cls._create_department("QA Corporate")
+        cls.corporate.dana_requires_director = True
+        cls.corp_head_employee = cls._create_employee(
+            "Corp Head", cls.user_corp_head, department=cls.corporate
+        )
+        cls.corporate.manager_id = cls.corp_head_employee
+        cls.corp_ops = cls._create_department(
+            "Corporate Ops", parent=cls.corporate, manager=cls._create_employee(
+                "Corp Leader", cls.user_corp_leader, department=cls.corporate
+            )
+        )
+        cls._create_employee("Corp Staff", cls.user_corp_staff, department=cls.corp_ops)
+
+        # Budget: every QA department has a line for the expense account, except dept_no_budget.
+        today = fields.Date.context_today(cls.env.user)
+        cls.budget = cls.env["account.budget"].create({
+            "name": "Dana QA budget",
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "company_id": cls.company.id,
+        })
+        cls.position = cls.env["account.budget.position"].create({
+            "name": "Dana QA expense",
+            "account_ids": [(6, 0, [cls.expense_account.id])],
+            "company_id": cls.company.id,
+        })
+        for dept in (cls.division, cls.department, cls.no_manager_department, cls.corporate, cls.corp_ops):
+            cls._create_budget_line(dept, 100000000.0)
+
+        # Dedicated departments for the budget tests.
+        cls.dept_small = cls._create_department("QA Small Budget", parent=cls.division)
+        cls._create_budget_line(cls.dept_small, 1500000.0)
+        cls.dept_no_budget = cls._create_department("QA No Budget", parent=cls.division)
+        cls.budget_user = cls._create_user("dana_budget", ["dana.group_dana_user"])
+        cls.user_no_budget = cls._create_user("dana_no_budget", ["dana.group_dana_user"])
+        cls._create_employee("Budget Requester", cls.budget_user, department=cls.dept_small)
+        cls.budget.action_budget_confirm()
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
 
     @classmethod
     def _create_account(cls, code, name, account_type):
         account = cls.env["account.account"].search([("code", "=", code)], limit=1)
         if not account:
             account = cls.env["account.account"].create(
-                {
-                    "name": name,
-                    "code": code,
-                    "account_type": account_type,
-                }
+                {"name": name, "code": code, "account_type": account_type}
             )
         return account
 
@@ -102,28 +150,71 @@ class TestDanaRequest(TransactionCase):
             }
         )
 
+    @classmethod
+    def _create_department(cls, name, parent=False, manager=False):
+        return cls.env["hr.department"].create(
+            {
+                "name": name,
+                "company_id": cls.company.id,
+                "parent_id": parent.id if parent else False,
+                "manager_id": manager.id if manager else False,
+            }
+        )
+
+    @classmethod
+    def _create_employee(cls, name, user, department=False):
+        return cls.env["hr.employee"].create(
+            {
+                "name": name,
+                "user_id": user.id,
+                "company_id": cls.company.id,
+                "department_id": department.id if department else False,
+            }
+        )
+
+    @classmethod
+    def _create_budget_line(cls, department, planned):
+        today = fields.Date.context_today(cls.env.user)
+        return cls.env["account.budget.line"].create({
+            "budget_id": cls.budget.id,
+            "analytic_account_id": department.analytic_account_id.id,
+            "position_id": cls.position.id,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "planned_amount": planned,
+        })
+
     def _create_request(self, amount=1000000.0, user=None):
+        user = user or self.user_requester
         return (
             self.env["dana.request"]
-            .with_user(user or self.user_requester)
+            .with_user(user)
             .create(
                 {
-                    "requester_id": (user or self.user_requester).id,
+                    "requester_id": user.id,
                     "purpose": "Field visit",
-                    "amount_requested": amount,
+                    "line_ids": [(0, 0, {
+                        "name": "Field visit",
+                        "account_id": self.expense_account.id,
+                        "amount": amount,
+                    })],
                     "company_id": self.company.id,
                     "journal_id": self.journal.id,
                     "advance_account_id": self.advance_account.id,
-                    "expense_account_id": self.expense_account.id,
                 }
             )
         )
 
+    def _approve_department_chain(self, request):
+        """Approve the department head and division head stages of a Senior Living request."""
+        request.with_user(self.user_leader).action_approval_approve()
+        request.with_user(self.user_division_head).action_approval_approve()
+
     def _to_disbursed(self, amount=1000000.0):
         request = self._create_request(amount)
         request.action_submit()
-        request.with_user(self.user_leader).action_approve_leader()
-        request.with_user(self.user_finance_manager).action_approve_finance_manager()
+        self._approve_department_chain(request)
+        request.with_user(self.user_finance_manager).action_approval_approve()
         request.with_user(self.user_finance_staff).action_confirm_transfer()
         return request
 
@@ -143,9 +234,9 @@ class TestDanaRequest(TransactionCase):
 
     def _submit_realization(self, request, amount_realized):
         attachment = self._attach_receipt(request)
+        request.line_ids[:1].real_amount = amount_realized
         request.with_user(self.user_requester).write(
             {
-                "amount_realized": amount_realized,
                 "realization_note": "Taxi and meals",
                 "receipt_attachment_ids": [(6, 0, attachment.ids)],
             }
@@ -153,40 +244,92 @@ class TestDanaRequest(TransactionCase):
         request.with_user(self.user_requester).action_submit_realization()
 
     # ------------------------------------------------------------------
-    # Tests
+    # Sequence and approval chain
     # ------------------------------------------------------------------
 
     def test_sequence_and_department(self):
         request = self._create_request()
         self.assertTrue(request.name.startswith("DANA/"))
         self.assertEqual(request.department_id, self.department)
+        self.assertEqual(request.division_id, self.division)
 
-    def test_submit_assigns_leader_activity(self):
+    def test_submit_assigns_department_head_activity(self):
         request = self._create_request()
         request.action_submit()
         self.assertEqual(request.status, "waiting_leader")
-        self.assertEqual(request.activity_ids.user_id, self.user_leader)
+        self.assertEqual(request.approver_user_ids, self.user_leader)
 
-    def test_director_step_toggle(self):
-        # Toggle off: the director step is skipped.
-        self.assertFalse(self.company.dana_require_director)
-        skip = self._create_request(1000000.0)
+    def test_department_head_then_division_head(self):
+        request = self._create_request()
+        request.action_submit()
+        request.with_user(self.user_leader).action_approval_approve()
+        self.assertEqual(request.status, "waiting_division_head")
+        self.assertEqual(request.approver_user_ids, self.user_division_head)
+        request.with_user(self.user_division_head).action_approval_approve()
+        self.assertEqual(request.status, "waiting_finance_manager")
+        self.assertEqual(request.approver_user_ids, self.user_finance_manager)
+
+    def test_director_only_for_flagged_division(self):
+        # Senior Living is not flagged: no director step.
+        skip = self._create_request()
         skip.action_submit()
         self.assertFalse(skip.director_required)
-        skip.with_user(self.user_leader).action_approve_leader()
+        self._approve_department_chain(skip)
         self.assertEqual(skip.status, "waiting_finance_manager")
-        self.assertEqual(skip.activity_ids.user_id, self.user_finance_manager)
 
-        # Toggle on: every request waits for director approval, whatever the amount.
-        self.company.dana_require_director = True
-        required = self._create_request(1000.0)
-        required.action_submit()
-        self.assertTrue(required.director_required)
-        required.with_user(self.user_leader).action_approve_leader()
-        self.assertEqual(required.status, "waiting_director")
-        self.assertEqual(required.activity_ids.user_id, self.user_director)
-        required.with_user(self.user_director).action_approve_director()
-        self.assertEqual(required.status, "waiting_finance_manager")
+        # Corporate is flagged: the director approves after the division head.
+        corp = self._create_request(user=self.user_corp_staff)
+        corp.action_submit()
+        self.assertTrue(corp.director_required)
+        self.assertEqual(corp.approver_leader_id, self.user_corp_leader)
+        self.assertEqual(corp.approver_division_head_id, self.user_corp_head)
+        corp.with_user(self.user_corp_leader).action_approval_approve()
+        self.assertEqual(corp.status, "waiting_division_head")
+        corp.with_user(self.user_corp_head).action_approval_approve()
+        self.assertEqual(corp.status, "waiting_director")
+        self.assertEqual(corp.approver_user_ids, self.user_director)
+        corp.with_user(self.user_director).action_approval_approve()
+        self.assertEqual(corp.status, "waiting_finance_manager")
+
+    def test_director_step_skipped_when_division_head_is_director(self):
+        # John is both Corporate division head and company Director: his approval counts once.
+        self.company.dana_director_user_id = self.user_corp_head.id
+        try:
+            request = self._create_request(user=self.user_corp_staff)
+            request.action_submit()
+            request.with_user(self.user_corp_leader).action_approval_approve()
+            request.with_user(self.user_corp_head).action_approval_approve()
+            self.assertEqual(request.status, "waiting_finance_manager")
+        finally:
+            self.company.dana_director_user_id = self.user_director.id
+
+    def test_department_head_request_skips_own_stage(self):
+        request = self._create_request(user=self.user_leader)
+        request.action_submit()
+        self.assertEqual(request.status, "waiting_division_head")
+        self.assertEqual(request.approver_user_ids, self.user_division_head)
+
+    def test_division_head_request_skips_own_stages(self):
+        # The division head sits on the division node, so both approval stages are theirs.
+        request = self._create_request(user=self.user_division_head)
+        request.action_submit()
+        self.assertEqual(request.status, "waiting_finance_manager")
+
+    def test_department_without_manager_falls_back_to_division_head(self):
+        request = self._create_request(user=self.no_manager_requester)
+        self.assertEqual(request.approver_leader_id, self.user_division_head)
+        request.action_submit()
+        self.assertEqual(request.status, "waiting_leader")
+        self.assertEqual(request.approver_user_ids, self.user_division_head)
+        request.with_user(self.user_division_head).action_approval_approve()
+        self.assertEqual(request.status, "waiting_finance_manager")
+
+    def test_changing_department_manager_updates_approver(self):
+        request = self._create_request()
+        new_leader = self._create_user("dana_new_leader", ["dana.group_dana_leader"])
+        new_employee = self._create_employee("New Leader", new_leader, department=self.department)
+        self.department.manager_id = new_employee
+        self.assertEqual(request.approver_leader_id, new_leader)
 
     def test_full_flow_with_refund(self):
         request = self._to_disbursed(1000000.0)
@@ -205,9 +348,9 @@ class TestDanaRequest(TransactionCase):
         self._submit_realization(request, 800000.0)
         self.assertEqual(request.status, "waiting_leader_realization")
         self.assertAlmostEqual(request.difference, 200000.0)
-        self.assertEqual(request.activity_ids.user_id, self.user_leader)
+        self.assertEqual(request.approver_user_ids, self.user_leader)
 
-        request.with_user(self.user_leader).action_approve_realization()
+        request.with_user(self.user_leader).action_approval_approve()
         self.assertEqual(request.status, "waiting_finance_settlement")
 
         request.with_user(self.user_finance_staff).action_close()
@@ -235,7 +378,7 @@ class TestDanaRequest(TransactionCase):
         request = self._to_disbursed(1000000.0)
         self._submit_realization(request, 1200000.0)
         self.assertAlmostEqual(request.difference, -200000.0)
-        request.with_user(self.user_leader).action_approve_realization()
+        request.with_user(self.user_leader).action_approval_approve()
         request.with_user(self.user_finance_staff).action_close()
 
         settlement = request.sudo().settlement_move_id
@@ -256,7 +399,7 @@ class TestDanaRequest(TransactionCase):
     def test_done_request_is_locked(self):
         request = self._to_disbursed(1000000.0)
         self._submit_realization(request, 1000000.0)
-        request.with_user(self.user_leader).action_approve_realization()
+        request.with_user(self.user_leader).action_approval_approve()
         request.with_user(self.user_finance_staff).action_close()
         self.assertEqual(request.status, "done")
         with self.assertRaises(UserError):
@@ -266,16 +409,62 @@ class TestDanaRequest(TransactionCase):
 
     def test_realization_requires_receipt(self):
         request = self._to_disbursed(1000000.0)
-        request.with_user(self.user_requester).write({"amount_realized": 500000.0})
+        request.line_ids[:1].real_amount = 500000.0
         with self.assertRaises(UserError):
             request.with_user(self.user_requester).action_submit_realization()
+
+    def test_refusal_by_approver_rejects_request(self):
+        request = self._create_request()
+        request.action_submit()
+        self.assertEqual(request.approval_state, "to_approve")
+        approval = request.approval_request_id
+        self.assertEqual(approval.flow_id, self.env.ref("dana.approval_flow_leader"))
+        approval.with_user(self.user_leader).action_refuse("Not in budget")
+        self.assertEqual(request.status, "rejected")
+        self.assertEqual(request.approval_state, "refused")
+        self.assertEqual(request.rejection_reason, "Not in budget")
+
+    def test_reject_by_dana_cancels_open_approval(self):
+        request = self._create_request()
+        request.action_submit()
+        open_request = request.approval_request_id
+        request.with_user(self.user_leader).write({"rejection_reason": "Duplicate"})
+        request.with_user(self.user_leader).action_reject()
+        self.assertEqual(open_request.state, "cancel")
+        self.assertEqual(request.status, "rejected")
+
+    def test_budget_blocks_request_over_planned(self):
+        first = self._create_request(amount=1000000.0, user=self.budget_user)
+        first.action_submit()
+        second = self._create_request(amount=1000000.0, user=self.budget_user)
+        with self.assertRaises(UserError):
+            second.action_submit()
+
+    def test_rejected_request_frees_budget(self):
+        first = self._create_request(amount=1000000.0, user=self.budget_user)
+        first.action_submit()
+        first.rejection_reason = "Not needed"
+        first.with_user(self.user_division_head).action_reject()
+        second = self._create_request(amount=1000000.0, user=self.budget_user)
+        second.action_submit()
+        self.assertEqual(second.status, "waiting_leader")
+
+    def test_department_without_budget_is_blocked(self):
+        self._create_employee("No Budget Requester", self.user_no_budget, department=self.dept_no_budget)
+        request = self._create_request(amount=1000.0, user=self.user_no_budget)
+        with self.assertRaises(UserError):
+            request.action_submit()
+
+    def test_department_gets_analytic_account(self):
+        self.assertTrue(self.dept_small.analytic_account_id)
+        self.assertEqual(self.dept_small.analytic_account_id.plan_id.name, "Department")
+        self.dept_small.name = "QA Small Budget Renamed"
+        self.assertEqual(self.dept_small.analytic_account_id.name, "QA Small Budget Renamed")
 
     def test_reject_and_reset(self):
         request = self._create_request()
         request.action_submit()
-        request.with_user(self.user_leader).write(
-            {"rejection_reason": "Budget not available"}
-        )
+        request.with_user(self.user_leader).write({"rejection_reason": "Budget not available"})
         request.with_user(self.user_leader).action_reject()
         self.assertEqual(request.status, "rejected")
         self.assertEqual(request.activity_ids.user_id, self.user_requester)
@@ -284,31 +473,166 @@ class TestDanaRequest(TransactionCase):
         self.assertEqual(request.status, "draft")
         self.assertFalse(request.rejection_reason)
 
+    # ------------------------------------------------------------------
+    # Authority and department scope
+    # ------------------------------------------------------------------
+
     def test_requester_cannot_approve(self):
         request = self._create_request()
         request.action_submit()
         with self.assertRaises(UserError):
-            request.with_user(self.user_requester).action_approve_leader()
+            request.with_user(self.user_requester).action_approval_approve()
 
     def test_leader_cannot_approve_other_department(self):
         other_leader = self._create_user("dana_other_leader", ["dana.group_dana_leader"])
-        other_employee = self.env["hr.employee"].create(
-            {
-                "name": "Other Leader",
-                "user_id": other_leader.id,
-                "company_id": self.company.id,
-            }
-        )
-        other_department = self.env["hr.department"].create(
-            {
-                "name": "Other Department",
-                "company_id": self.company.id,
-                "manager_id": other_employee.id,
-            }
-        )
-        other_employee.write({"department_id": other_department.id})
-
+        other_employee = self._create_employee("Other Leader", other_leader)
+        self._create_department("Other Department", manager=other_employee)
         request = self._create_request()
         request.action_submit()
+        with self.assertRaises((UserError, AccessError)):
+            request.with_user(other_leader).action_approval_approve()
+
+    def test_division_head_cannot_approve_other_division(self):
+        request = self._create_request(user=self.user_corp_staff)
+        request.action_submit()
+        request.with_user(self.user_corp_leader).action_approval_approve()
+        with self.assertRaises((UserError, AccessError)):
+            request.with_user(self.user_division_head).action_approval_approve()
+
+    def test_department_head_sees_only_own_department(self):
+        request = self._create_request()
+        other_leader = self._create_user("dana_scope_leader", ["dana.group_dana_leader"])
+        self._create_department(
+            "Scope Department", manager=self._create_employee("Scope Leader", other_leader)
+        )
+        requests = self.env["dana.request"].with_user(other_leader).search([("id", "=", request.id)])
+        self.assertFalse(requests)
+        visible = self.env["dana.request"].with_user(self.user_leader).search([("id", "=", request.id)])
+        self.assertEqual(visible, request)
+
+    def test_division_head_sees_division_requests(self):
+        request = self._create_request()
+        visible = self.env["dana.request"].with_user(self.user_division_head).search([("id", "=", request.id)])
+        self.assertEqual(visible, request)
+        corp = self._create_request(user=self.user_corp_staff)
+        hidden = self.env["dana.request"].with_user(self.user_division_head).search([("id", "=", corp.id)])
+        self.assertFalse(hidden)
+
+    # ------------------------------------------------------------------
+    # Budget adjustments
+    # ------------------------------------------------------------------
+
+    def _create_adjustment(self, requester, source, target, amount=1000000.0):
+        today = fields.Date.context_today(self.env.user)
+        return self.env["dana.budget.adjustment"].with_user(requester).create({
+            "requester_id": requester.id,
+            "source_department_id": source.id,
+            "target_department_id": target.id,
+            "expense_account_id": self.expense_account.id,
+            "amount": amount,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "reason": "Move budget to the small department",
+        })
+
+    def test_adjustment_chain_division_head_then_director(self):
+        adjustment = self._create_adjustment(self.user_leader, self.department, self.dept_small)
+        adjustment.with_user(self.user_leader).action_submit()
+        self.assertEqual(adjustment.status, "waiting_division_head")
+        self.assertEqual(adjustment.approver_user_ids, self.user_division_head)
+        adjustment.with_user(self.user_division_head).action_approval_approve()
+        self.assertEqual(adjustment.status, "waiting_director")
+        self.assertEqual(adjustment.approver_user_ids, self.user_director)
+        adjustment.with_user(self.user_director).action_approval_approve()
+        self.assertEqual(adjustment.status, "approved")
+
+    def test_adjustment_skips_division_head_when_requester(self):
+        adjustment = self._create_adjustment(self.user_division_head, self.department, self.dept_small)
+        adjustment.with_user(self.user_division_head).action_submit()
+        self.assertEqual(adjustment.status, "waiting_director")
+
+    def test_adjustment_stays_inside_one_division(self):
+        with self.assertRaises(ValidationError):
+            self._create_adjustment(self.user_leader, self.department, self.corporate)
+
+    def test_approved_adjustment_frees_budget(self):
+        request = self._create_request(amount=1600000.0, user=self.budget_user)
         with self.assertRaises(UserError):
-            request.with_user(other_leader).action_approve_leader()
+            request.action_submit()
+        adjustment = self._create_adjustment(
+            self.user_leader, self.department, self.dept_small, amount=1000000.0)
+        adjustment.with_user(self.user_leader).action_submit()
+        adjustment.with_user(self.user_division_head).action_approval_approve()
+        adjustment.with_user(self.user_director).action_approval_approve()
+        self.assertEqual(adjustment.status, "approved")
+        request.action_submit()
+        self.assertEqual(request.status, "waiting_leader")
+
+    def test_multi_line_totals_and_settlement_per_account(self):
+        other_account = self._create_account("DANA6200", "Travel (QA)", "expense")
+        today = fields.Date.context_today(self.env.user)
+        travel_budget = self.env["account.budget"].create({
+            "name": "Dana QA travel budget",
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "company_id": self.company.id,
+        })
+        travel_position = self.env["account.budget.position"].create({
+            "name": "Dana QA travel",
+            "account_ids": [(6, 0, [other_account.id])],
+            "company_id": self.company.id,
+        })
+        self.env["account.budget.line"].create({
+            "budget_id": travel_budget.id,
+            "analytic_account_id": self.department.analytic_account_id.id,
+            "position_id": travel_position.id,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "planned_amount": 1000000.0,
+        })
+        travel_budget.action_budget_confirm()
+        request = self._create_request(amount=300000.0)
+        self.env["dana.request.line"].create({
+            "request_id": request.id,
+            "name": "Taxi",
+            "account_id": other_account.id,
+            "amount": 200000.0,
+        })
+        self.assertAlmostEqual(request.amount_requested, 500000.0)
+        request.action_submit()
+        self._approve_department_chain(request)
+        request.with_user(self.user_finance_manager).action_approval_approve()
+        request.with_user(self.user_finance_staff).action_confirm_transfer()
+
+        request.line_ids[0].real_amount = 250000.0
+        request.line_ids[1].real_amount = 200000.0
+        request.receipt_attachment_ids = [(6, 0, self._attach_receipt(request).ids)]
+        request.with_user(self.user_requester).action_submit_realization()
+        request.with_user(self.user_leader).action_approval_approve()
+        request.with_user(self.user_finance_staff).action_close()
+
+        settlement = request.sudo().settlement_move_id
+        self.assertAlmostEqual(
+            settlement.line_ids.filtered(lambda l: l.account_id == self.expense_account).debit, 250000.0)
+        self.assertAlmostEqual(
+            settlement.line_ids.filtered(lambda l: l.account_id == other_account).debit, 200000.0)
+        self.assertAlmostEqual(sum(settlement.line_ids.mapped("debit")), 500000.0)
+        self.assertAlmostEqual(sum(settlement.line_ids.mapped("credit")), 500000.0)
+
+    def test_voucher_numbers_and_status_history(self):
+        request = self._create_request()
+        self.assertTrue(request.code_voucher.startswith("BKK/"))
+        request.code_voucher = "USER-BKK-1"
+        request.action_submit()
+        self.assertEqual(request.code_voucher, "USER-BKK-1")
+        history = self.env["dana.status.history"].search([("request_id", "=", request.id)])
+        self.assertIn("waiting_leader", history.mapped("to_status"))
+        self.assertIn(("draft", "waiting_leader"), [(h.from_status, h.to_status) for h in history])
+
+    def test_realization_voucher_on_approval(self):
+        request = self._to_disbursed(1000000.0)
+        self._submit_realization(request, 1000000.0)
+        self.assertFalse(request.code_voucher_lrd)
+        request.with_user(self.user_leader).action_approval_approve()
+        self.assertTrue(request.code_voucher_lrd.startswith("JV/"))
+

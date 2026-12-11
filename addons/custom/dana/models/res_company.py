@@ -4,12 +4,6 @@ from odoo import fields, models
 class ResCompany(models.Model):
     _inherit = "res.company"
 
-    dana_require_director = fields.Boolean(
-        string="Require Director Approval",
-        default=False,
-        help="When enabled, every request waits for director approval after the "
-        "department head. When disabled, the director step is skipped.",
-    )
     dana_director_user_id = fields.Many2one(
         "res.users",
         string="Default Director",

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- One approval flow per Dana approval stage (Option B). Each flow has one step whose approver is a
+         field on the request, so the stage's approver is decided when the stage starts. The flows are used
+         only by name from dana.request; they never match a record by themselves. -->
+
+    <record id="approval_flow_leader" model="approval.rule">
+        <field name="name">Dana: Department Head approval</field>
+        <field name="model_id" ref="model_dana_request"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_leader" model="approval.step">
+        <field name="flow_id" ref="approval_flow_leader"/>
+        <field name="name">Department Head</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">approver_leader_id</field>
+    </record>
+
+    <record id="approval_flow_division_head" model="approval.rule">
+        <field name="name">Dana: Division Head approval</field>
+        <field name="model_id" ref="model_dana_request"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_division_head" model="approval.step">
+        <field name="flow_id" ref="approval_flow_division_head"/>
+        <field name="name">Division Head</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">approver_division_head_id</field>
+    </record>
+
+    <record id="approval_flow_director" model="approval.rule">
+        <field name="name">Dana: Director approval</field>
+        <field name="model_id" ref="model_dana_request"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_director" model="approval.step">
+        <field name="flow_id" ref="approval_flow_director"/>
+        <field name="name">Director</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">director_approver_id</field>
+    </record>
+
+    <record id="approval_flow_finance_manager" model="approval.rule">
+        <field name="name">Dana: Finance Manager approval</field>
+        <field name="model_id" ref="model_dana_request"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_finance_manager" model="approval.step">
+        <field name="flow_id" ref="approval_flow_finance_manager"/>
+        <field name="name">Finance Manager</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">finance_manager_approver_id</field>
+    </record>
+
+    <record id="approval_flow_realization" model="approval.rule">
+        <field name="name">Dana: Realization verification</field>
+        <field name="model_id" ref="model_dana_request"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_realization" model="approval.step">
+        <field name="flow_id" ref="approval_flow_realization"/>
+        <field name="name">Receipts Verification</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">realization_approver_id</field>
+    </record>
+
+    <record id="approval_flow_adjust_division_head" model="approval.rule">
+        <field name="name">Dana: Budget adjustment, Division Head</field>
+        <field name="model_id" ref="model_dana_budget_adjustment"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_adjust_division_head" model="approval.step">
+        <field name="flow_id" ref="approval_flow_adjust_division_head"/>
+        <field name="name">Division Head</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">approver_division_head_id</field>
+    </record>
+
+    <record id="approval_flow_adjust_director" model="approval.rule">
+        <field name="name">Dana: Budget adjustment, Director</field>
+        <field name="model_id" ref="model_dana_budget_adjustment"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_adjust_director" model="approval.step">
+        <field name="flow_id" ref="approval_flow_adjust_director"/>
+        <field name="name">Director</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">director_approver_id</field>
+    </record>
+
+</odoo>
