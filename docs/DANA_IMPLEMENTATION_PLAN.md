@@ -209,7 +209,8 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 - [x] Additional limit (`dana.additional.limit`): Director approval only; approved limits for the department, account and month add to the budget. Tests 38/38; RUKUN at 20.0.1.9.0.
 - [x] Realized requests count at real amount in the budget check (requested amount until realization). Tests 39/39; RUKUN at 20.0.1.10.0.
 - [x] Per-line checks on submit and realization (Phase 1 item model exists).
-- [ ] Not yet: budget-line projection vs. actuals shown in the request.
+- [x] Budget-line projection vs. actuals shown on each item: planned budget and budget left (same numbers the submit check uses). Tests 40/40; RUKUN at 20.0.1.11.0.
+- [ ] Not yet: processed-date month basis (no `processed_date` field yet); site on items (deferred).
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.
 - [x] Projection from `account.budget.line`; actual from `dana.request.line.real_amount` once realized, requested amount before that (rejected/cancelled excluded). Month = request date (`processed_date` not used yet).

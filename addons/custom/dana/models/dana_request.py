@@ -598,7 +598,12 @@ class DanaRequest(models.Model):
         for expense_account, requested in by_account.items():
             self._check_budget_account(account, expense_account, requested)
 
-    def _check_budget_account(self, account, expense_account, requested):
+    def _budget_position(self, account, expense_account):
+        """Planned budget and committed spend for this request's department, account and period.
+
+        Planned includes approved adjustments and additional limits. Committed counts other open
+        requests at the amount requested, realized requests at the amount spent, and excludes this
+        request. Returns (planned, committed, budget_lines); no lines means no covering budget."""
         lines = self.env["account.budget.line"].sudo().search([
             ("analytic_account_id", "=", account.id),
             ("budget_state", "in", ("confirm", "validate", "done")),
@@ -607,14 +612,7 @@ class DanaRequest(models.Model):
             ("date_to", ">=", self.request_date),
         ])
         if not lines:
-            raise UserError(
-                _(
-                    "No budget covers %(department)s for account %(account)s on %(date)s.",
-                    department=self.department_id.name,
-                    account=expense_account.display_name,
-                    date=self.request_date,
-                )
-            )
+            return 0.0, 0.0, lines
         adjustments = self.env["dana.budget.adjustment"].sudo().search([
             ("status", "=", "approved"),
             ("expense_account_id", "=", expense_account.id),
@@ -647,6 +645,19 @@ class DanaRequest(models.Model):
                 ("request_id", "!=", self.id),
             ])
         )
+        return planned, committed, lines
+
+    def _check_budget_account(self, account, expense_account, requested):
+        planned, committed, lines = self._budget_position(account, expense_account)
+        if not lines:
+            raise UserError(
+                _(
+                    "No budget covers %(department)s for account %(account)s on %(date)s.",
+                    department=self.department_id.name,
+                    account=expense_account.display_name,
+                    date=self.request_date,
+                )
+            )
         available = planned - committed
         if self.currency_id.round(requested) > self.currency_id.round(available):
             raise UserError(
