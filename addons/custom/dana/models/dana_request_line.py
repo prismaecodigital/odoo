@@ -10,6 +10,11 @@ class DanaRequestLine(models.Model):
     _order = "sequence, id"
     _check_company_auto = True
 
+    budget_planned = fields.Monetary(
+        string="Budget Planned", compute="_compute_budget", currency_field="currency_id")
+    budget_available = fields.Monetary(
+        string="Budget Left", compute="_compute_budget", currency_field="currency_id")
+
     request_id = fields.Many2one("dana.request", required=True, ondelete="cascade", index=True)
     sequence = fields.Integer(default=10)
     company_id = fields.Many2one(related="request_id.company_id", store=True, readonly=True)
@@ -43,6 +48,26 @@ class DanaRequestLine(models.Model):
                       name=request.name, status=request.status)
                 )
         return super().create(vals_list)
+
+    @api.depends("request_id.department_id", "request_id.request_date", "account_id", "amount",
+                 "request_id.line_ids.amount", "request_id.line_ids.account_id")
+    def _compute_budget(self):
+        """Planned budget for this item's account and what is still left after other requests and
+        the other items of this request on the same account. Shown for information; the submit
+        check enforces the same numbers."""
+        for line in self:
+            request = line.request_id
+            account = request.department_id.analytic_account_id
+            if not account or not line.account_id or not request.request_date:
+                line.budget_planned = 0.0
+                line.budget_available = 0.0
+                continue
+            planned, committed, _lines = request._budget_position(account, line.account_id)
+            same_account = sum(
+                item.amount for item in request.line_ids if item.account_id == line.account_id
+            )
+            line.budget_planned = planned
+            line.budget_available = planned - committed - same_account
 
     def _check_editable(self, fields_changed=None):
         """Items are fixed once the request leaves draft. During realization only the realized

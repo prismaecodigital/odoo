@@ -713,3 +713,13 @@ class TestDanaRequest(TransactionCase):
         second.action_submit()
         self.assertEqual(second.status, "waiting_leader")
 
+    def test_item_shows_planned_and_left_budget(self):
+        request = self._create_request(amount=400000.0, user=self.budget_user)
+        line = request.line_ids[:1]
+        self.assertEqual(line.budget_planned, 1500000.0)
+        self.assertEqual(line.budget_available, 1100000.0)
+        other = self._create_request(amount=300000.0, user=self.budget_user)
+        other.action_submit()
+        line.invalidate_recordset(["budget_available"])
+        self.assertEqual(line.budget_available, 800000.0)
+

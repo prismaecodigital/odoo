@@ -88,6 +88,8 @@
                                     <field name="name"/>
                                     <field name="account_id"/>
                                     <field name="amount"/>
+                                    <field name="budget_planned" readonly="1" optional="show"/>
+                                    <field name="budget_available" readonly="1" optional="show"/>
                                     <field name="real_amount"
                                            readonly="parent.status != 'waiting_user_realization'"/>
                                     <field name="currency_id" column_invisible="1"/>
