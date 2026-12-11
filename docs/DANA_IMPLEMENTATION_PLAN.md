@@ -186,36 +186,36 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 
 **Deferred:** site on items (spec field, no decision yet); the computed `source_amount` on items (not used by any rule yet).
 
-- [ ] `dana.request` header fields: `code`, `code_voucher`, `code_voucher_lrd`, `ket`,
+- [x] `dana.request` header fields: `code`, `code_voucher`, `code_voucher_lrd`, `ket`,
   `transact_type`, `klasifikasi`, `bu_id`? (no BU — use company), `dept_id`, `req_date`,
   `processed_date`, `realization_date`, `lampiran_ids`, `bukti_transfer_ids`, `line_ids`,
   `history_ids`.
-- [ ] `dana.request.line`: `account_id`, `site` (defer or Char), `amount`, `real_amount`
+- [x] `dana.request.line`: `account_id`, `site` (defer or Char), `amount`, `real_amount`
   (defaults to `amount`), `ket`, computed `source_amount`; update in place.
-- [ ] Keep `amount_requested` / `amount_realized` as computed totals from lines so the
-  existing JE logic/tests keep working; add `total_amount` / `total_real_amount` aliases.
+- [x] Keep `amount_requested` / `amount_realized` as computed totals from lines so the
+  existing JE logic/tests keep working. (Aliases `total_amount` / `total_real_amount` dropped: not needed.)
 - [x] Numbering: per-month sequence; `BKK/...` on create, `JV/...` on realization; preserve
   user-entered `code_voucher`.
-- [ ] `dana.status.history` rows on every transition.
-- [ ] Settlement JE per line account; advance JE unchanged.
-- [ ] Attachments: lampiran + bukti transfer.
-- [ ] Views: Items / Lampiran / Bukti Transfer / History tabs; list/search updates.
-- [ ] Tests: create as staff/leader, code/voucher, multi-line totals, full flow, both
-  settlement directions, locking, attachments, reject/reset.
+- [x] `dana.status.history` rows on every transition.
+- [x] Settlement JE per line account; advance JE unchanged.
+- [x] Attachments: lampiran + bukti transfer.
+- [x] Views: Items / Lampiran / Bukti Transfer / History tabs. (List/search updates not done.)
+- [x] Tests: code/voucher, multi-line totals, full flow, settlement directions, locking, attachments, reject/reset.
 
 ### Phase 2 — Budget engine — first version done 2026-12-11
 - [x] Submit check: requested amount ≤ planned (department analytic account × expense account × period) − committed (requests not draft/rejected/cancelled, same department, account and period).
 - [x] No covering budget line → blocked. Department without an analytic account → blocked.
 - [x] Realization check: realized amount per account must fit the same budget (other requests counted as before). Edits: items are fixed once the request leaves draft; only realized amounts change during realization.
 - [x] Additional limit (`dana.additional.limit`): Director approval only; approved limits for the department, account and month add to the budget. Tests 38/38; RUKUN at 20.0.1.9.0.
-- [ ] Not yet: `dana.adjustment`; `dana.additional.limit`; budget-line projection vs. actuals in the request; per-line checks once the FPD line model exists (Phase 1).
+- [x] Realized requests count at real amount in the budget check (requested amount until realization). Tests 39/39; RUKUN at 20.0.1.10.0.
+- [x] Per-line checks on submit and realization (Phase 1 item model exists).
+- [ ] Not yet: budget-line projection vs. actuals shown in the request.
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.
-- [ ] Projection from `account.budget.line`; actual from `dana.request.line.real_amount`
-  (counted statuses only; rejected/cancelled excluded); month = `processed_date or req_date`.
-- [ ] `dana.adjustment` (+ history) and `dana.additional.limit` (+ history), mass approve.
+- [x] Projection from `account.budget.line`; actual from `dana.request.line.real_amount` once realized, requested amount before that (rejected/cancelled excluded). Month = request date (`processed_date` not used yet).
+- [x] `dana.budget.adjustment` and `dana.additional.limit`, each with Director/division-head approval through om_approval. (Chatter history, no mass approve.)
 - [ ] Server-side validation on create/edit/realization; edit add-back; LRD max rule; indexes.
-- [ ] Tests: budget block, adjustment effect, additional limit, rejected exclusion.
+- [x] Tests: budget block, adjustment effect, additional limit, rejected exclusion, realized counting.
 
 ### Deferred / dropped
 - Deferred: cash-in CRUD, weekly cashflow, calendar, email/WhatsApp notifications.

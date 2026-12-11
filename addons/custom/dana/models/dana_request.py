@@ -635,15 +635,17 @@ class DanaRequest(models.Model):
             ("date", "<=", month_end),
         ]).mapped("amount"))
         planned = sum(lines.mapped("planned_amount")) + adjustment_in - adjustment_out + additional
+        # Realized requests count at what was actually spent; open ones at what was requested.
         committed = sum(
-            self.env["dana.request.line"].sudo().search([
+            line.real_amount if line.request_id.realization_date else line.amount
+            for line in self.env["dana.request.line"].sudo().search([
                 ("request_id.department_id", "=", self.department_id.id),
                 ("account_id", "=", expense_account.id),
                 ("request_id.request_date", ">=", min(lines.mapped("date_from"))),
                 ("request_id.request_date", "<=", max(lines.mapped("date_to"))),
                 ("request_id.status", "not in", ("draft", "rejected", "cancelled")),
                 ("request_id", "!=", self.id),
-            ]).mapped("amount")
+            ])
         )
         available = planned - committed
         if self.currency_id.round(requested) > self.currency_id.round(available):
