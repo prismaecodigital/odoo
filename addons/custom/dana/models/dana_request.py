@@ -1,3 +1,5 @@
+import calendar
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
@@ -623,7 +625,16 @@ class DanaRequest(models.Model):
             adjustments.filtered(lambda a: a.target_department_id == self.department_id).mapped("amount"))
         adjustment_out = sum(
             adjustments.filtered(lambda a: a.source_department_id == self.department_id).mapped("amount"))
-        planned = sum(lines.mapped("planned_amount")) + adjustment_in - adjustment_out
+        month_start = self.request_date.replace(day=1)
+        month_end = self.request_date.replace(day=calendar.monthrange(self.request_date.year, self.request_date.month)[1])
+        additional = sum(self.env["dana.additional.limit"].sudo().search([
+            ("status", "=", "approved"),
+            ("department_id", "=", self.department_id.id),
+            ("expense_account_id", "=", expense_account.id),
+            ("date", ">=", month_start),
+            ("date", "<=", month_end),
+        ]).mapped("amount"))
+        planned = sum(lines.mapped("planned_amount")) + adjustment_in - adjustment_out + additional
         committed = sum(
             self.env["dana.request.line"].sudo().search([
                 ("request_id.department_id", "=", self.department_id.id),

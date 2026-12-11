@@ -207,6 +207,7 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 - [x] Submit check: requested amount ≤ planned (department analytic account × expense account × period) − committed (requests not draft/rejected/cancelled, same department, account and period).
 - [x] No covering budget line → blocked. Department without an analytic account → blocked.
 - [x] Realization check: realized amount per account must fit the same budget (other requests counted as before). Edits: items are fixed once the request leaves draft; only realized amounts change during realization.
+- [x] Additional limit (`dana.additional.limit`): Director approval only; approved limits for the department, account and month add to the budget. Tests 38/38; RUKUN at 20.0.1.9.0.
 - [ ] Not yet: `dana.adjustment`; `dana.additional.limit`; budget-line projection vs. actuals in the request; per-line checks once the FPD line model exists (Phase 1).
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.

@@ -18,3 +18,6 @@ access_dana_request_line_company,Dana request item multi-company,dana.request.li
 access_dana_status_history_user,Dana status history requester,dana.status.history,dana.group_dana_user,r,"[('request_id.requester_id', '=', user.id)]"
 access_dana_status_history_leader,Dana status history department head,dana.status.history,dana.group_dana_leader,r,"['|', '|', '|', ('request_id.approver_leader_id', '=', user.id), ('request_id.approver_division_head_id', '=', user.id), ('request_id.leader_user_id', '=', user.id), ('request_id.division_head_user_id', '=', user.id)]"
 access_dana_status_history_company,Dana status history multi-company,dana.status.history,,crud,"[('request_id.company_id', 'in', company_ids)]"
+access_dana_additional_user,Dana additional limit requester,dana.additional.limit,dana.group_dana_user,cru,"[('requester_id', '=', user.id)]"
+access_dana_additional_director,Dana additional limit director,dana.additional.limit,dana.group_dana_director,r,
+access_dana_additional_company,Dana additional limit multi-company,dana.additional.limit,,crud,"[('company_id', 'in', company_ids)]"

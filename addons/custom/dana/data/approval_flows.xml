@@ -96,4 +96,17 @@
         <field name="field_path">director_approver_id</field>
     </record>
 
+    <record id="approval_flow_additional_director" model="approval.rule">
+        <field name="name">Dana: Additional limit, Director</field>
+        <field name="model_id" ref="model_dana_additional_limit"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_additional_director" model="approval.step">
+        <field name="flow_id" ref="approval_flow_additional_director"/>
+        <field name="name">Director</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">director_approver_id</field>
+    </record>
+
 </odoo>
