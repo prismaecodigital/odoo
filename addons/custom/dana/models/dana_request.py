@@ -212,6 +212,18 @@ class DanaRequest(models.Model):
         "dana.status.history", "request_id", string="Status History", copy=False
     )
 
+    processed_date = fields.Date(
+        string="Processed Date",
+        tracking=True,
+        help="Date the request was processed. When set, the budget month uses this date.",
+    )
+    budget_date = fields.Date(
+        string="Budget Date",
+        compute="_compute_budget_date",
+        store=True,
+        help="Date that decides the budget period: processed date if set, otherwise request date.",
+    )
+
     journal_id = fields.Many2one(
         "account.journal",
         string="Cash/Bank Journal",
@@ -406,6 +418,11 @@ class DanaRequest(models.Model):
                 )
             else:
                 request.difference = 0.0
+
+    @api.depends("processed_date", "request_date")
+    def _compute_budget_date(self):
+        for request in self:
+            request.budget_date = request.processed_date or request.request_date
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -608,23 +625,23 @@ class DanaRequest(models.Model):
             ("analytic_account_id", "=", account.id),
             ("budget_state", "in", ("confirm", "validate", "done")),
             ("position_id.account_ids", "in", expense_account.ids),
-            ("date_from", "<=", self.request_date),
-            ("date_to", ">=", self.request_date),
+            ("date_from", "<=", self.budget_date),
+            ("date_to", ">=", self.budget_date),
         ])
         if not lines:
             return 0.0, 0.0, lines
         adjustments = self.env["dana.budget.adjustment"].sudo().search([
             ("status", "=", "approved"),
             ("expense_account_id", "=", expense_account.id),
-            ("date_from", "<=", self.request_date),
-            ("date_to", ">=", self.request_date),
+            ("date_from", "<=", self.budget_date),
+            ("date_to", ">=", self.budget_date),
         ])
         adjustment_in = sum(
             adjustments.filtered(lambda a: a.target_department_id == self.department_id).mapped("amount"))
         adjustment_out = sum(
             adjustments.filtered(lambda a: a.source_department_id == self.department_id).mapped("amount"))
-        month_start = self.request_date.replace(day=1)
-        month_end = self.request_date.replace(day=calendar.monthrange(self.request_date.year, self.request_date.month)[1])
+        month_start = self.budget_date.replace(day=1)
+        month_end = self.budget_date.replace(day=calendar.monthrange(self.budget_date.year, self.budget_date.month)[1])
         additional = sum(self.env["dana.additional.limit"].sudo().search([
             ("status", "=", "approved"),
             ("department_id", "=", self.department_id.id),
@@ -639,8 +656,8 @@ class DanaRequest(models.Model):
             for line in self.env["dana.request.line"].sudo().search([
                 ("request_id.department_id", "=", self.department_id.id),
                 ("account_id", "=", expense_account.id),
-                ("request_id.request_date", ">=", min(lines.mapped("date_from"))),
-                ("request_id.request_date", "<=", max(lines.mapped("date_to"))),
+                ("request_id.budget_date", ">=", min(lines.mapped("date_from"))),
+                ("request_id.budget_date", "<=", max(lines.mapped("date_to"))),
                 ("request_id.status", "not in", ("draft", "rejected", "cancelled")),
                 ("request_id", "!=", self.id),
             ])
@@ -655,7 +672,7 @@ class DanaRequest(models.Model):
                     "No budget covers %(department)s for account %(account)s on %(date)s.",
                     department=self.department_id.name,
                     account=expense_account.display_name,
-                    date=self.request_date,
+                    date=self.budget_date,
                 )
             )
         available = planned - committed

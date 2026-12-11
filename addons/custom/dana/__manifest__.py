@@ -1,6 +1,6 @@
 {
     "name": "Dana - Cash Outflow Approval",
-    "version": "20.0.1.11.0",
+    "version": "20.0.1.12.0",
     "category": "Accounting/Accounting",
     "summary": "Multi-stage cash advance request, approval, disbursement and settlement",
     "author": "Internal",

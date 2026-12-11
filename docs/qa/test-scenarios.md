@@ -77,6 +77,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A34 | Approved additional limit for the month | Request over the planned budget is accepted | `test_approved_additional_limit_raises_budget` |
 | QA-A35 | Earlier request realized below its requested amount | Budget counts the realized amount; a later request that fits the spent amount is accepted | `test_realized_request_counts_at_real_amount` |
 | QA-A36 | Item shows planned budget and budget left | Planned and left include other open requests and this request's items on the account | `test_item_shows_planned_and_left_budget` |
+| QA-A37 | Request dated outside any budget, then processed in a budgeted month | Submit blocked until the processed date is in the budget period; then accepted | `test_processed_date_decides_budget_period` |
 
 ### QA run record
 
@@ -92,6 +93,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-11 | 20.0.1.9.0 (additional limits) | pass: 38 tests, 0 failed, 0 error(s) | pass: exit 0 |
 | 2026-12-11 | 20.0.1.10.0 (realized requests count at real amount) | pass: 39 tests, 0 failed, 0 error(s) | pass: exit 0 |
 | 2026-12-11 | 20.0.1.11.0 (budget planned and left shown on each item) | pass: 40 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-11 | 20.0.1.12.0 (budget month uses processed date when set) | pass: 41 tests, 0 failed, 0 error(s) | pass: exit 0 |
 
 ## Entry template
 
