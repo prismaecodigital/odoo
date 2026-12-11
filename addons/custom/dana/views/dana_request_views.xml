@@ -66,6 +66,7 @@
                             <field name="requester_id" readonly="status != 'draft'"/>
                             <field name="department_id"/>
                             <field name="request_date" readonly="status != 'draft'"/>
+                            <field name="processed_date" readonly="status != 'draft'"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Amount">

@@ -723,3 +723,15 @@ class TestDanaRequest(TransactionCase):
         line.invalidate_recordset(["budget_available"])
         self.assertEqual(line.budget_available, 800000.0)
 
+    def test_processed_date_decides_budget_period(self):
+        request = self._create_request(amount=100000.0, user=self.budget_user)
+        today = fields.Date.context_today(self.env.user)
+        # Request dated far ahead has no budget; the processed date moves it into a budgeted month.
+        request.request_date = fields.Date.add(today, days=400)
+        with self.assertRaises(UserError):
+            request.action_submit()
+        request.processed_date = today
+        self.assertEqual(request.budget_date, today)
+        request.action_submit()
+        self.assertEqual(request.status, "waiting_leader")
+

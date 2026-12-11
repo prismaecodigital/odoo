@@ -49,7 +49,7 @@ class DanaRequestLine(models.Model):
                 )
         return super().create(vals_list)
 
-    @api.depends("request_id.department_id", "request_id.request_date", "account_id", "amount",
+    @api.depends("request_id.department_id", "request_id.budget_date", "account_id", "amount",
                  "request_id.line_ids.amount", "request_id.line_ids.account_id")
     def _compute_budget(self):
         """Planned budget for this item's account and what is still left after other requests and
@@ -58,7 +58,7 @@ class DanaRequestLine(models.Model):
         for line in self:
             request = line.request_id
             account = request.department_id.analytic_account_id
-            if not account or not line.account_id or not request.request_date:
+            if not account or not line.account_id or not request.budget_date:
                 line.budget_planned = 0.0
                 line.budget_available = 0.0
                 continue
