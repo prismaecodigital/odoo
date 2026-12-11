@@ -10,6 +10,9 @@
     <menuitem id="menu_dana_budget_adjustment" name="Budget Adjustments" parent="menu_dana_root"
               action="action_dana_budget_adjustment" sequence="20"/>
 
+    <menuitem id="menu_dana_additional_limit" name="Additional Limits" parent="menu_dana_root"
+              action="action_dana_additional_limit" sequence="30"/>
+
     <menuitem id="menu_dana_config" name="Configuration" parent="menu_dana_root"
               sequence="90" groups="base.group_system"/>
 

@@ -666,3 +666,31 @@ class TestDanaRequest(TransactionCase):
         with self.assertRaises(UserError):
             request.with_user(self.budget_user).action_submit_realization()
 
+    def _create_additional_limit(self, amount):
+        return self.env["dana.additional.limit"].with_user(self.user_leader).create({
+            "requester_id": self.user_leader.id,
+            "department_id": self.dept_small.id,
+            "expense_account_id": self.expense_account.id,
+            "amount": amount,
+            "date": fields.Date.context_today(self.env.user),
+            "reason": "Extra field trips this month",
+        })
+
+    def test_additional_limit_is_director_only(self):
+        limit = self._create_additional_limit(500000.0)
+        limit.action_submit()
+        self.assertEqual(limit.status, "waiting_director")
+        self.assertEqual(limit.approver_user_ids, self.user_director)
+        limit.with_user(self.user_director).action_approval_approve()
+        self.assertEqual(limit.status, "approved")
+
+    def test_approved_additional_limit_raises_budget(self):
+        request = self._create_request(amount=1600000.0, user=self.budget_user)
+        with self.assertRaises(UserError):
+            request.action_submit()
+        limit = self._create_additional_limit(1000000.0)
+        limit.action_submit()
+        limit.with_user(self.user_director).action_approval_approve()
+        request.action_submit()
+        self.assertEqual(request.status, "waiting_leader")
+
