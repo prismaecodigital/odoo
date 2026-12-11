@@ -10,7 +10,6 @@
                 <page string="Dana" name="dana">
                     <group>
                         <group string="Approval">
-                            <field name="dana_require_director"/>
                             <field name="dana_director_user_id"/>
                             <field name="dana_finance_manager_user_id"/>
                             <field name="dana_finance_staff_user_id"/>

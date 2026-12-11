@@ -32,16 +32,10 @@
                     <button name="action_submit" type="object" string="Submit"
                             class="btn-primary" invisible="status != 'draft'"
                             groups="dana.group_dana_user"/>
-                    <button name="action_approve_leader" type="object" string="Approve (Leader)"
-                            class="btn-primary" invisible="status != 'waiting_leader'"
-                            groups="dana.group_dana_leader"/>
-                    <button name="action_approve_director" type="object" string="Approve (Director)"
-                            class="btn-primary" invisible="status != 'waiting_director'"
-                            groups="dana.group_dana_director"/>
-                    <button name="action_approve_finance_manager" type="object"
-                            string="Approve (Finance Manager)" class="btn-primary"
-                            invisible="status != 'waiting_finance_manager'"
-                            groups="dana.group_dana_finance_manager"/>
+                    <button name="action_approval_approve" type="object" string="Approve"
+                            class="btn-primary" invisible="not can_approve"/>
+                    <button name="action_approval_open_refuse" type="object" string="Refuse"
+                            invisible="not can_approve"/>
                     <button name="action_confirm_transfer" type="object" string="Confirm Transfer"
                             class="btn-primary" invisible="status != 'waiting_finance_process'"
                             groups="dana.group_dana_finance_staff"/>
@@ -49,10 +43,6 @@
                             string="Submit Realization" class="btn-primary"
                             invisible="status != 'waiting_user_realization'"
                             groups="dana.group_dana_user"/>
-                    <button name="action_approve_realization" type="object"
-                            string="Approve Realization" class="btn-primary"
-                            invisible="status != 'waiting_leader_realization'"
-                            groups="dana.group_dana_leader"/>
                     <button name="action_close" type="object" string="Close"
                             class="btn-primary" invisible="status != 'waiting_finance_settlement'"
                             groups="dana.group_dana_finance_staff"/>
@@ -65,7 +55,7 @@
                             invisible="status not in ('draft', 'rejected')"
                             groups="dana.group_dana_user"/>
                     <field name="status" widget="statusbar"
-                           statusbar_visible="draft,waiting_leader,waiting_director,waiting_finance_manager,waiting_finance_process,waiting_user_realization,waiting_leader_realization,waiting_finance_settlement,done"/>
+                           statusbar_visible="draft,waiting_leader,waiting_division_head,waiting_director,waiting_finance_manager,waiting_finance_process,waiting_user_realization,waiting_leader_realization,waiting_finance_settlement,done"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -84,7 +74,11 @@
                             <field name="amount_realized"
                                    readonly="status != 'waiting_user_realization'"/>
                             <field name="difference"/>
+                            <field name="division_id"/>
+                            <field name="approver_leader_id"/>
+                            <field name="approver_division_head_id"/>
                             <field name="director_required"/>
+                            <field name="approver_user_ids" widget="many2many_tags" readonly="1"/>
                         </group>
                     </group>
                     <notebook>

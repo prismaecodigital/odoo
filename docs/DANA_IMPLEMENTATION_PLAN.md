@@ -94,7 +94,7 @@ migration.
 | Area | Decision |
 | --- | --- |
 | Workflow | Keep the existing **9-stage flow**; do **not** port the spec's `0–99` codes or shortcut transitions. |
-| Department | Keep **`hr.department`** and add connectors. No dedicated department model, no analytic-account-as-master. |
+| Department | Keep **`hr.department`**. No dedicated department model. Each department links to one analytic account (row below). |
 | Budget / projections | **`om_account_budget`** (`account.budget`, `account.budget.line`) is the single dataset. No `dana.projection.*` tables. |
 | Ledger | **Odoo native journal entries only.** No Accurate integration. |
 | Cash-in | No cash-in projections. Cash-in itself is out of the first scope. |
@@ -102,6 +102,25 @@ migration.
 | BU / Site | Dropped from the first scope. Use `res.company` as the business unit; add BU/Site later only if needed. |
 | Data migration | None needed (0 requests, 0 budgets). |
 | Model name | Keep `dana.request` (user-facing label “Pengajuan Dana / FPD”). |
+| Approval engine | **`om_approval` (Option B), implemented 2026-12-11:** one document-level approval request per stage, using one of five flows (`dana.approval_flow_leader`, `_division_head`, `_director`, `_finance_manager`, `_realization`) in `data/approval_flows.xml`. Each flow has one step whose approver is a field on the request, so the approver is set when the stage starts. `dana` keeps its own status list; `_on_approval_approved` / `_on_approval_refused` advance it. Finance staff actions (transfer, settlement) stay plain buttons. Installed on `RUKUN`. |
+| Department | `analytic` plan “Department”, one analytic account per `hr.department`. Replaces the planned `prisma_department` module. |
+| Org structure | Divisions are top-level `hr.department` nodes (own budget and P&L via a division analytic account). Departments are their children. Each department has one manager; a division head manages the division node. Divisions do **not** need separate companies (balance-sheet separation not required). |
+| FPD approval chain | (1) Department manager of the requester's department, skipped if that is the requester; (2) Division head of the requester's division (fallback: the nearest manager above), skipped if that is the requester or already approved the request; (3) Director, **only for the Corporate division** (skipped when the same person already approved as division head); (4) Finance Manager (company); (5) Finance Staff (company). |
+| Budget adjustment chain | Division head of the requester's division (skipped when the requester is the division head), then Director (company-wide, approves adjustments for every division). **Scope: inside one division only.** Adjustments never move budget between divisions. |
+
+**Scenarios (business owner, Rukun):**
+- Senior Living: Doni (staff) → Greg (dept head) → Nanny (division head) → Sisca (finance manager) → Leo (finance).
+- Corporate: Susy (dept head) → John (division head and Director) → Sisca → Leo.
+- Budget adjustment (Senior Living): Nanny (division head) → John (Director). Nanny's own stage is skipped.
+
+**Approval design notes (Option B, to be validated):**
+- Spike A (shell, rolled back) confirmed: a multi-step chain runs, steps can be skipped by a record domain (director toggle), refusal works, and the requester cannot approve their own step.
+- Reading the `om_approval` code (not tested in Spike A) shows `_on_approval_approved` fires only when the *whole* request ends. Option B relies on *per-request* completion, so each stage's method runs on its own approval.
+- Resolved: `om_approval` runs a button **as the requester** only for button flows. The stage flows are document-level (no button), so there is no `_run_button`; the approver is checked by `approval.request._check_approver` (the current user must be a line approver).
+- **Department scope is required, not only role.** A leader of department A may approve only department A requests. Current code: record rule `ru` for leaders uses `department_id.manager_id.user_id` OR `child_of` the user's department, which also covers sub-departments. Action methods only check the group, so approval scope is not enforced in code. Confirmed: **requester and leader are department-limited**; director, finance manager and finance staff are company-wide. Open: how sub-departments are covered (see the chat). Core `hr.department.manager_id` is set per department, so one employee can manage several departments; no multi-leader list is needed.
+- **Approval track (2026-12-11):** approval logic in `dana` reworked (department head, division head, director for Corporate only, finance manager, finance staff; same-person skip; department and division scope). Stages are wired to `om_approval` (see Section 5, "Approval track"). Realization verification is also an approval stage.
+- **Spike B result (2026-12-11, rolled back):** department-tree resolution and the same-person skip work; one request per stage works; `_on_approval_approved` fires for a document-level request; a stage method run as the requester is blocked (`You are not allowed`); run as the approver it works. **Problem found:** the existing `action_approve_leader` moves to `waiting_director` (company toggle) instead of the division head, so the stage logic must change.
+- Previous next step (done): Spike B — one stage (Leader approval on `action_submit`) end to end: request created, leader approves, the stage method runs as requester, and `dana` moves to `waiting_director`.
 
 Earlier options (new dedicated department model, analytic accounts as department master,
 `prisma_base` with BU + Department + Site) were **superseded** by the connector-only design.
@@ -110,81 +129,54 @@ Earlier options (new dedicated department model, analytic accounts as department
 
 ## 4. Target architecture
 
-### 4.1 Shared connector addon (proposed name: `prisma_department`)
+No connector module. The decisions in Section 3 use the existing models directly:
 
-Small, reusable module. Depends on `hr` and `account` only. **Does not depend on `dana`**, so
-other custom addons can use it.
+| Concern | Model | How |
+| --- | --- | --- |
+| Department and division | `hr.department` | Divisions are top-level nodes; departments are children. Manager per node. |
+| Department analytic tag | `account.analytic.account` in plan "Department" | One analytic account per `hr.department` (divisions too). Budget lines and P&L key on it. |
+| Budget | `account.budget` / `account.budget.line` (`om_account_budget`) | `analytic_account_id` = department analytic account; `position_id` = account group. |
+| Approvals | `approval.rule` / `approval.request` (`om_approval`) | One request per stage (Section 5, approval track). |
+| Director flag | `hr.department.dana_requires_director` | Set on the Corporate division only. |
 
-| Change | Details |
-| --- | --- |
-| `hr.department` | add `code`, `analytic_account_id` (→ `account.analytic.account`), `account_ids` (M2M `account.account`), `user_ids` (M2M `res.users`) |
-| `account.account` | add `department_ids` (inverse of `account_ids`), `projection_lock` (boolean) |
-| `res.users` | computed `department_ids` (departments where the user is a member, plus the user's employee department) and `analytic_account_ids` |
-| Settings UI | Settings → Users & Companies → **Departments**, using `base.menu_users` and `hr.hr_department_tree_action`; inherit `hr.view_department_form` to show code / analytic account / COA accounts / user members |
-| Security | `group_prisma_admin` for management; read access for internal users; menu visible to admins |
-| Tests | department CRUD, analytic/COA links, user membership → computed ids, menu access |
-
-**Why the analytic account:** `account.budget.line` already keys on
-`analytic_account_id`. Giving each `hr.department` one analytic account is the native bridge;
-no new budget model and no duplicate data.
-
-### 4.2 Data flow
+### 4.1 Data flow (budget engine, planned)
 
 ```
-res.users ──membership──> hr.department ──analytic_account_id──> account.analytic.account
-                                   │                                      │
-                                   └──account_ids──> account.account      │
-                                                                          │
-account.budget.line: analytic_account_id = dept.analytic_account_id        │
-                     position_id        = COA account's budget position   │
-                     date_from/to       = month                            │
-                     planned_amount     = budget for dept × COA × month ──┘
+hr.department.analytic_account_id ──> account.budget.line.analytic_account_id
+                                         │ planned_amount (budget for dept × account × month)
+dana.request.line (real_amount, processed month, department)
+   └─> actual_out per dept × account × month (counted statuses only)
+max_amount = planned − actual_out − adjustments
 ```
 
-### 4.3 Budget access
+### 4.2 `dana` changes still to do
 
-- Add `ir.access` rows for Dana groups on `account.budget` / `account.budget.line`
-  (`dana_user`: read; `dana_finance_manager` / `dana_finance_staff` / admin: read/write).
-- Add `ir.rule` on `account.budget.line`:
-  - Dana users: `[('analytic_account_id', 'in', user.analytic_account_ids)]`
-  - Finance / admin: all.
-- Count only budgets in state `confirm` / `validate` / `done` (draft/cancel excluded).
-- Add a **Dana → Department Budget** menu on `account.budget.line` (list/pivot, grouped by
-  department / account / month) so Dana users can see their department budget without
-  accounting menus.
-- Per-COA amounts: use one `account.budget.position` per COA account (the position maps the
-  account). Alternative if this is too coarse: add `account_id` to `account.budget.line`
-  (still the same dataset).
-
-### 4.4 `dana` changes
-
-- Depend on `prisma_department`.
-- `dana.request.dept_id` = `hr.department` (selectable from the user's `department_ids`;
-  default to the employee's department; validate membership).
-- FPD line `account_id` domain = `dept.account_ids` (when set).
-- Budget check `max_amount(account, date, dept)` resolves `dept.analytic_account_id` and reads
-  `account.budget.line`.
-- FPD record rule: `dept_id in user.department_ids` (plus the existing approval/role rules).
-- Numbering: keep the current sequence for now, or switch to
-  `dept.code + YYMM + NNN` — open item (Section 9).
+- `dana.request` gets `department_id` from the requester's employee (done) and a matching analytic account.
+- Budget check on create, edit and realization (Phase 2 below).
+- Record rules by department and division (done).
 
 ---
 
 ## 5. Execution phases
 
-### Phase 0a — Connector addon
-- [ ] Create `addons/custom/prisma_department/` (manifest depends `hr`, `account`).
-- [ ] Add fields on `hr.department`, `account.account`, `res.users`.
-- [ ] Inherit `hr.view_department_form` / `hr.view_department_tree`; add the Settings menu.
-- [ ] Security groups, ACLs, computed user links.
-- [ ] Tests; fresh-DB QA; install on `RUKUN`.
+## 5. Execution phases
 
-### Phase 0b — Wire `dana` to the connector
-- [ ] Add dependency; `dept_id` on `dana.request`; default + membership validation.
-- [ ] Update `_get_leader_user` (employee `parent_id`, then `department.manager_id`).
-- [ ] FPD record rule by `dept_id in user.department_ids`.
-- [ ] Budget ACLs + rules + Department Budget menu.
-- [ ] Tests.
+### Approval track (current)
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| A1 Approval logic in `dana` | done 2026-12-11 | Stages: department head → division head → director (Corporate only) → finance manager → finance staff. Same-person skip. Department and division scope in record rules. Company-wide director toggle removed; per-department `dana_requires_director` flag added. Stage `waiting_division_head` added. |
+| A2 Wire each approval stage to `om_approval` | done 2026-12-11 | Five document-level flows, one step each, approver from a field on the request. Approve/Refuse buttons show only to the current approver. Dana's Reject cancels the open stage. Tests: 23/23 on `qa_dana`; upgraded `RUKUN`. |
+| A3 Dummy users for manual testing | done 2026-12-11 | `tools/seed_test_data.py` (idempotent). Nine users, one role each. |
+| A4 Budget adjustment chain | not started | Division head, then Director, inside one division only. Needs its own model. |
+
+Note: Phases 0–2 below are the department and budget work. The approval track above is separate, so approval wiring is not Phase 2.
+
+
+### Phase 0 — Department and budget data (replaces the connector addon) — done 2026-12-11
+- [x] Analytic plan "Department", one account per `hr.department` (divisions included), created on department create; renamed with the department.
+- [x] Migration `20.0.1.4.0` backfilled the existing departments on `RUKUN`.
+- [x] Budget lines filter by the department analytic account (verified by the budget tests).
 
 ### Phase 1 — FPD document rework (keep the 9-stage flow)
 - [ ] `dana.request` header fields: `code`, `code_voucher`, `code_voucher_lrd`, `ket`,
@@ -204,7 +196,10 @@ account.budget.line: analytic_account_id = dept.analytic_account_id        │
 - [ ] Tests: create as staff/leader, code/voucher, multi-line totals, full flow, both
   settlement directions, locking, attachments, reject/reset.
 
-### Phase 2 — Budget engine
+### Phase 2 — Budget engine — first version done 2026-12-11
+- [x] Submit check: requested amount ≤ planned (department analytic account × expense account × period) − committed (requests not draft/rejected/cancelled, same department, account and period).
+- [x] No covering budget line → blocked. Department without an analytic account → blocked.
+- [ ] Not yet: check on realization and on edits; `dana.adjustment`; `dana.additional.limit`; budget-line projection vs. actuals in the request; per-line checks once the FPD line model exists (Phase 1).
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.
 - [ ] Projection from `account.budget.line`; actual from `dana.request.line.real_amount`
@@ -228,10 +223,6 @@ Run from the repo root.
 # Fresh install + module tests (Git Bash on Windows needs MSYS_NO_PATHCONV=1)
 MSYS_NO_PATHCONV=1 docker compose run --rm odoo odoo -d qa_dana -i dana \
   --test-enable --test-tags /dana --stop-after-init --no-http --without-demo=1
-
-# Connector module only
-MSYS_NO_PATHCONV=1 docker compose run --rm odoo odoo -d qa_prisma -i prisma_department \
-  --test-enable --test-tags /prisma_department --stop-after-init --no-http --without-demo=1
 
 # Upgrade the real database (server stopped)
 docker compose stop odoo
@@ -290,7 +281,6 @@ docker compose run --rm odoo odoo -d <dbname> -i dana --stop-after-init
 docker compose start odoo
 ```
 
-Install `prisma_department` before/with `dana` once Phase 0a exists.
 
 ### 7.4 Update workflow
 
@@ -345,8 +335,6 @@ These caused real failures and are easy to hit again:
 
 ## 9. Open items
 
-- [ ] Connector module name (`prisma_department` proposed; alternatives: `department_access`,
-  `custom_department`).
 - [ ] FPD numbering: keep `DANA/%(year)s/00001` or switch to `dept.code + YYMM + NNN`.
 - [ ] Budget position strategy: one `account.budget.position` per COA account, or add
   `account_id` to `account.budget.line`.
@@ -362,9 +350,8 @@ These caused real failures and are easy to hit again:
 
 ## 10. Definition of done — first delivery
 
-- [ ] Connector addon installed and tested; departments linked to analytic accounts, COA
-  accounts, and users; Settings menu works.
-- [ ] `dana` wired to the connector; FPD dept scoping and budget access rules work.
+- [ ] Department analytic accounts exist for every department and division.
+- [ ] FPD dept scoping and budget access rules work.
 - [ ] FPD supports multiple lines, code/voucher numbering, attachments, status history, and
   per-line settlement JEs; 9-stage flow unchanged.
 - [ ] Budget engine reads `account.budget.line` only; adjustments and additional limits
@@ -379,6 +366,6 @@ These caused real failures and are easy to hit again:
 1. Clone the repo and vendor addons (Section 7).
 2. `docker compose up -d`; create a fresh DB.
 3. Read `AGENTS.md` and this file.
-4. Install `prisma_department` + `dana` on the fresh DB; run the QA commands.
-5. Start with **Phase 0a — connector addon**.
+4. Install `dana` (with `om_approval`) on the fresh DB; run the QA commands.
+5. Start with **Phase 0 — department and budget data**, then Phase 2.
 6. Update this file whenever a decision changes.

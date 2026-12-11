@@ -1,6 +1,6 @@
 id,name,model_id,group_id/id,operation,domain
 access_dana_request_user,Dana request user,dana.request,dana.group_dana_user,cru,"[('requester_id', '=', user.id)]"
-access_dana_request_leader,Dana request leader,dana.request,dana.group_dana_leader,ru,"['|', ('department_id.manager_id.user_id', '=', user.id), ('department_id', 'child_of', user.employee_id.department_id.ids or [-1])]"
+access_dana_request_leader,Dana request department head,dana.request,dana.group_dana_leader,ru,"['|', '|', '|', ('approver_leader_id', '=', user.id), ('approver_division_head_id', '=', user.id), ('leader_user_id', '=', user.id), ('division_head_user_id', '=', user.id)]"
 access_dana_request_director,Dana request director,dana.request,dana.group_dana_director,ru,
 access_dana_request_finance_manager,Dana request finance manager,dana.request,dana.group_dana_finance_manager,ru,
 access_dana_request_finance_staff,Dana request finance staff,dana.request,dana.group_dana_finance_staff,ru,
