@@ -168,7 +168,7 @@ max_amount = planned − actual_out − adjustments
 | A1 Approval logic in `dana` | done 2026-12-11 | Stages: department head → division head → director (Corporate only) → finance manager → finance staff. Same-person skip. Department and division scope in record rules. Company-wide director toggle removed; per-department `dana_requires_director` flag added. Stage `waiting_division_head` added. |
 | A2 Wire each approval stage to `om_approval` | done 2026-12-11 | Five document-level flows, one step each, approver from a field on the request. Approve/Refuse buttons show only to the current approver. Dana's Reject cancels the open stage. Tests: 23/23 on `qa_dana`; upgraded `RUKUN`. |
 | A3 Dummy users for manual testing | done 2026-12-11 | `tools/seed_test_data.py` (idempotent). Nine users, one role each. |
-| A4 Budget adjustment chain | not started | Division head, then Director, inside one division only. Needs its own model. |
+| A4 Budget adjustment chain | done 2026-12-11 | `dana.budget.adjustment` moves planned budget from one department to another inside one division, for one expense account and period. Chain: division head (skipped if requester), then Director (all divisions). Approved adjustments are added to the budget the submit check uses. Tests: 31/31 on `qa_dana`; RUKUN upgraded. Not yet: adjustments on the expense side of an existing request, and the "additional limit" from the spec. |
 
 Note: Phases 0–2 below are the department and budget work. The approval track above is separate, so approval wiring is not Phase 2.
 

@@ -5,3 +5,7 @@ access_dana_request_director,Dana request director,dana.request,dana.group_dana_
 access_dana_request_finance_manager,Dana request finance manager,dana.request,dana.group_dana_finance_manager,ru,
 access_dana_request_finance_staff,Dana request finance staff,dana.request,dana.group_dana_finance_staff,ru,
 dana_request_company_rule,Dana request multi-company,dana.request,,crud,"[('company_id', 'in', company_ids)]"
+access_dana_adjustment_user,Dana adjustment requester,dana.budget.adjustment,dana.group_dana_user,cru,"[('requester_id', '=', user.id)]"
+access_dana_adjustment_leader,Dana adjustment division head,dana.budget.adjustment,dana.group_dana_leader,r,"[('approver_division_head_id', '=', user.id)]"
+access_dana_adjustment_director,Dana adjustment director,dana.budget.adjustment,dana.group_dana_director,r,
+access_dana_adjustment_company,Dana adjustment multi-company,dana.budget.adjustment,,crud,"[('company_id', 'in', company_ids)]"

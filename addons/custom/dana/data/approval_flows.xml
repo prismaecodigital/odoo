@@ -70,4 +70,30 @@
         <field name="field_path">realization_approver_id</field>
     </record>
 
+    <record id="approval_flow_adjust_division_head" model="approval.rule">
+        <field name="name">Dana: Budget adjustment, Division Head</field>
+        <field name="model_id" ref="model_dana_budget_adjustment"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_adjust_division_head" model="approval.step">
+        <field name="flow_id" ref="approval_flow_adjust_division_head"/>
+        <field name="name">Division Head</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">approver_division_head_id</field>
+    </record>
+
+    <record id="approval_flow_adjust_director" model="approval.rule">
+        <field name="name">Dana: Budget adjustment, Director</field>
+        <field name="model_id" ref="model_dana_budget_adjustment"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_adjust_director" model="approval.step">
+        <field name="flow_id" ref="approval_flow_adjust_director"/>
+        <field name="name">Director</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">director_approver_id</field>
+    </record>
+
 </odoo>

@@ -64,6 +64,10 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A21 | Earlier request rejected, then submit again within budget | Second request accepted | `test_rejected_request_frees_budget` |
 | QA-A22 | Department with no budget line submits | Blocked with "No budget covers" | `test_department_without_budget_is_blocked` |
 | QA-A23 | Department renamed | Its analytic account name follows | `test_department_gets_analytic_account` |
+| QA-A24 | Adjustment submitted by a department head | Division head approves, then Director; status `Approved` | `test_adjustment_chain_division_head_then_director` |
+| QA-A25 | Division head is the requester | Division head stage skipped; goes to Director | `test_adjustment_skips_division_head_when_requester` |
+| QA-A26 | Adjustment between departments of different divisions | Blocked with a validation error | `test_adjustment_stays_inside_one_division` |
+| QA-A27 | Approved adjustment moves budget into a department | Request previously over budget is accepted | `test_approved_adjustment_frees_budget` |
 
 ### QA run record
 
@@ -72,6 +76,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-11 | 20.0.1.2.0 | pass: 21 tests, 0 failed, 0 error(s) | pass: exit 0, no errors after restart |
 | 2026-12-11 | 20.0.1.3.0 (om_approval per stage) | pass: 23 tests, 0 failed, 0 error(s) | pass: exit 0, no errors after restart |
 | 2026-12-11 | 20.0.1.4.0 (department analytic + budget check) | pass: 27 tests, 0 failed, 0 error(s) | pass: exit 0; migration backfilled 7 departments |
+| 2026-12-11 | 20.0.1.5.0 (budget adjustments) | pass: 31 tests, 0 failed, 0 error(s) | pass: exit 0 |
 
 ## Entry template
 

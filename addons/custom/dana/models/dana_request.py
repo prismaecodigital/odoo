@@ -538,7 +538,17 @@ class DanaRequest(models.Model):
                     date=self.request_date,
                 )
             )
-        planned = sum(lines.mapped("planned_amount"))
+        adjustments = self.env["dana.budget.adjustment"].sudo().search([
+            ("status", "=", "approved"),
+            ("expense_account_id", "=", self.expense_account_id.id),
+            ("date_from", "<=", self.request_date),
+            ("date_to", ">=", self.request_date),
+        ])
+        adjustment_in = sum(
+            adjustments.filtered(lambda a: a.target_department_id == self.department_id).mapped("amount"))
+        adjustment_out = sum(
+            adjustments.filtered(lambda a: a.source_department_id == self.department_id).mapped("amount"))
+        planned = sum(lines.mapped("planned_amount")) + adjustment_in - adjustment_out
         committed = sum(
             self.sudo()
             .search([

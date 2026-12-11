@@ -1,5 +1,5 @@
 from odoo import fields
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
 
@@ -514,3 +514,54 @@ class TestDanaRequest(TransactionCase):
         corp = self._create_request(user=self.user_corp_staff)
         hidden = self.env["dana.request"].with_user(self.user_division_head).search([("id", "=", corp.id)])
         self.assertFalse(hidden)
+
+    # ------------------------------------------------------------------
+    # Budget adjustments
+    # ------------------------------------------------------------------
+
+    def _create_adjustment(self, requester, source, target, amount=1000000.0):
+        today = fields.Date.context_today(self.env.user)
+        return self.env["dana.budget.adjustment"].with_user(requester).create({
+            "requester_id": requester.id,
+            "source_department_id": source.id,
+            "target_department_id": target.id,
+            "expense_account_id": self.expense_account.id,
+            "amount": amount,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "reason": "Move budget to the small department",
+        })
+
+    def test_adjustment_chain_division_head_then_director(self):
+        adjustment = self._create_adjustment(self.user_leader, self.department, self.dept_small)
+        adjustment.with_user(self.user_leader).action_submit()
+        self.assertEqual(adjustment.status, "waiting_division_head")
+        self.assertEqual(adjustment.approver_user_ids, self.user_division_head)
+        adjustment.with_user(self.user_division_head).action_approval_approve()
+        self.assertEqual(adjustment.status, "waiting_director")
+        self.assertEqual(adjustment.approver_user_ids, self.user_director)
+        adjustment.with_user(self.user_director).action_approval_approve()
+        self.assertEqual(adjustment.status, "approved")
+
+    def test_adjustment_skips_division_head_when_requester(self):
+        adjustment = self._create_adjustment(self.user_division_head, self.department, self.dept_small)
+        adjustment.with_user(self.user_division_head).action_submit()
+        self.assertEqual(adjustment.status, "waiting_director")
+
+    def test_adjustment_stays_inside_one_division(self):
+        with self.assertRaises(ValidationError):
+            self._create_adjustment(self.user_leader, self.department, self.corporate)
+
+    def test_approved_adjustment_frees_budget(self):
+        request = self._create_request(amount=1600000.0, user=self.budget_user)
+        with self.assertRaises(UserError):
+            request.action_submit()
+        adjustment = self._create_adjustment(
+            self.user_leader, self.department, self.dept_small, amount=1000000.0)
+        adjustment.with_user(self.user_leader).action_submit()
+        adjustment.with_user(self.user_division_head).action_approval_approve()
+        adjustment.with_user(self.user_director).action_approval_approve()
+        self.assertEqual(adjustment.status, "approved")
+        request.action_submit()
+        self.assertEqual(request.status, "waiting_leader")
+
