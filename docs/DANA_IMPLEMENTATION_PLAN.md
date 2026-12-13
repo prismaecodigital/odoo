@@ -217,7 +217,7 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
   adj_in_coa + additional`.
 - [x] Projection from `account.budget.line`; actual from `dana.request.line.real_amount` once realized, requested amount before that (rejected/cancelled excluded). Month = request date (`processed_date` not used yet).
 - [x] `dana.budget.adjustment` and `dana.additional.limit`, each with Director/division-head approval through om_approval. (Chatter history, no mass approve.)
-- [ ] Server-side validation on create/edit/realization; edit add-back; LRD max rule; indexes.
+- [x] Server-side validation on create/edit/realization; edit add-back; LRD max rule; indexes (request date, budget date, expense account). Search filters for waiting realization/settlement and grouping by budget month.
 - [x] Tests: budget block, adjustment effect, additional limit, rejected exclusion, realized counting.
 
 ### Deferred / dropped

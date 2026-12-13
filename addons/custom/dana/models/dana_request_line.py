@@ -24,6 +24,7 @@ class DanaRequestLine(models.Model):
         "account.account",
         string="Expense Account",
         required=True,
+        index=True,
         check_company=True,
         default=lambda self: self.env["dana.request"]._default_account("expense"),
     )

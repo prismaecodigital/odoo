@@ -99,6 +99,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-11 | 20.0.1.12.0 (budget month uses processed date when set) | pass: 41 tests, 0 failed, 0 error(s) | pass: exit 0 |
 | 2026-12-13 | 20.0.1.13.0 (realized cap per COA; request numbers per department) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0; departments on RUKUN have no Dana code yet |
 | 2026-12-13 | 20.0.1.14.0 (request number padding 3) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-13 | 20.0.1.15.0 (request search filters, grouping by budget month, indexes) | pass: 43 tests, 0 failed, 0 error(s); views validated on install | pass: exit 0 |
 
 ## Entry template
 

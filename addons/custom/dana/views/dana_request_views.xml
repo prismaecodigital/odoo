@@ -201,12 +201,18 @@
                 <field name="requester_id"/>
                 <field name="department_id"/>
                 <field name="purpose"/>
+                <field name="code_voucher"/>
+                <field name="code_voucher_lrd"/>
                 <filter name="my_requests" string="My Requests"
                         domain="[('requester_id', '=', uid)]"/>
                 <filter name="waiting_approval" string="Waiting Approval"
                         domain="[('status', 'in', ('waiting_leader', 'waiting_director', 'waiting_finance_manager', 'waiting_finance_process', 'waiting_leader_realization', 'waiting_finance_settlement'))]"/>
                 <separator/>
                 <filter name="filter_draft" string="Draft" domain="[('status', '=', 'draft')]"/>
+                <filter name="waiting_realization" string="Waiting Realization"
+                        domain="[('status', 'in', ('waiting_user_realization', 'waiting_leader_realization'))]"/>
+                <filter name="waiting_settlement" string="Waiting Settlement"
+                        domain="[('status', '=', 'waiting_finance_settlement')]"/>
                 <filter name="filter_done" string="Done" domain="[('status', '=', 'done')]"/>
                 <filter name="filter_rejected" string="Rejected"
                         domain="[('status', '=', 'rejected')]"/>
@@ -217,6 +223,8 @@
                             context="{'group_by': 'department_id'}"/>
                     <filter name="group_requester" string="Requester"
                             context="{'group_by': 'requester_id'}"/>
+                    <filter name="group_budget_month" string="Budget Month"
+                            context="{'group_by': 'budget_date:month'}"/>
                 </group>
             </search>
         </field>
