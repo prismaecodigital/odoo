@@ -1,8 +1,21 @@
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 
 class HrDepartment(models.Model):
     _inherit = "hr.department"
+
+    _sql_constraints = [
+        ("dana_code_company_uniq", "unique(dana_code, company_id)",
+         "The Dana code must be unique within a company."),
+    ]
+
+    dana_code = fields.Char(
+        string="Dana Code",
+        help="Short code used in cash request numbers, e.g. RSL gives RSL/2612/0001.",
+    )
+    dana_request_sequence_id = fields.Many2one(
+        "ir.sequence", string="Dana Request Sequence", copy=False, readonly=True)
 
     dana_requires_director = fields.Boolean(
         string="Dana: Director Approval",
@@ -54,3 +67,26 @@ class HrDepartment(models.Model):
                 "company_id": department.company_id.id,
             })
             department.sudo().analytic_account_id = account
+
+    def _dana_request_sequence(self):
+        """Per-department numbering for cash requests: <code>/YYMM/NNNN, restarting each month."""
+        self.ensure_one()
+        if not self.dana_code:
+            raise UserError(
+                _("Set the Dana code on department %s before creating a cash request.", self.name))
+        prefix = f"{self.dana_code}/%(y)s%(month)s/"
+        sequence = self.sudo().dana_request_sequence_id
+        if not sequence:
+            sequence = self.env["ir.sequence"].sudo().create({
+                "name": f"Dana Request {self.name}",
+                "code": "dana.request.department",
+                "prefix": prefix,
+                "padding": 3,
+                "use_date_range": True,
+                "company_id": self.company_id.id,
+            })
+            self.sudo().dana_request_sequence_id = sequence
+        elif sequence.prefix != prefix or sequence.padding != 3:
+            sequence.write({"prefix": prefix, "padding": 3})
+        return sequence
+

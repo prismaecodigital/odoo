@@ -86,6 +86,8 @@ for code, name, parent_code, _mgr, _div, _req in DEPARTMENTS:
     dept = env["hr.department"].search([("name", "=", name), ("company_id", "=", company.id)], limit=1)
     if not dept:
         dept = env["hr.department"].create({"name": name, "company_id": company.id})
+    if not dept.dana_code:
+        dept.dana_code = code
     departments[code] = dept
 for code, name, parent_code, _mgr, _div, requires_director in DEPARTMENTS:
     dept = departments[code]

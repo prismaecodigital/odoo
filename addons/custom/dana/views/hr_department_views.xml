@@ -7,6 +7,7 @@
         <field name="inherit_id" ref="hr.view_department_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='manager_id']" position="after">
+                <field name="dana_code"/>
                 <field name="dana_requires_director"/>
             </xpath>
         </field>

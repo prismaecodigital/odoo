@@ -211,7 +211,8 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 - [x] Per-line checks on submit and realization (Phase 1 item model exists).
 - [x] Budget-line projection vs. actuals shown on each item: planned budget and budget left (same numbers the submit check uses). Tests 40/40; RUKUN at 20.0.1.11.0.
 - [x] Budget month basis: processed date when set, otherwise request date (`budget_date`). Tests 41/41; RUKUN at 20.0.1.12.0.
-- [ ] Not yet: site on items (deferred).
+- [x] Realized amount per COA may not exceed the requested amount for that COA (decided 2026-12-13; applies to all COAs).
+- [ ] Department Dana codes on RUKUN are not set yet; requests are blocked until they are.
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.
 - [x] Projection from `account.budget.line`; actual from `dana.request.line.real_amount` once realized, requested amount before that (rejected/cancelled excluded). Month = request date (`processed_date` not used yet).
@@ -346,13 +347,13 @@ These caused real failures and are easy to hit again:
 
 ## 9. Open items
 
-- [ ] FPD numbering: keep `DANA/%(year)s/00001` or switch to `dept.code + YYMM + NNN`.
+- [x] FPD numbering: `dept code/YYMM/NNN`, e.g. `RSL/2612/001` (decided 2026-12-13; per department and month). Each department needs a Dana code.
 - [ ] Budget position strategy: one `account.budget.position` per COA account, or add
   `account_id` to `account.budget.line`.
 - [ ] UI labels: keep English or switch to Indonesian (spec Section 4/16).
 - [ ] Keep `amount_requested` / `amount_realized` as computed totals from lines (recommended)
   or rename to `total_amount` / `total_real_amount`.
-- [ ] Site on FPD lines: defer (Char or `prisma.site`) or add later.
+- [x] Site on FPD lines: not needed. Site means division, which the model already covers.
 - [ ] BU: use `res.company` for now; add a BU model only if multiple BUs per company are
   needed.
 - [ ] `journaled` flag: not needed with the Odoo ledger; drop unless reporting requires it.
