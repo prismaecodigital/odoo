@@ -1,3 +1,4 @@
+import re
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
@@ -155,6 +156,7 @@ class TestDanaRequest(TransactionCase):
         return cls.env["hr.department"].create(
             {
                 "name": name,
+                "dana_code": re.sub(r"\W", "", name.upper())[:10],
                 "company_id": cls.company.id,
                 "parent_id": parent.id if parent else False,
                 "manager_id": manager.id if manager else False,
@@ -249,7 +251,7 @@ class TestDanaRequest(TransactionCase):
 
     def test_sequence_and_department(self):
         request = self._create_request()
-        self.assertTrue(request.name.startswith("DANA/"))
+        self.assertTrue(request.name.startswith(f"{self.department.dana_code}/"))
         self.assertEqual(request.department_id, self.department)
         self.assertEqual(request.division_id, self.division)
 
@@ -373,28 +375,6 @@ class TestDanaRequest(TransactionCase):
             lambda line: line.account_id == self.bank_account and line.debit
         )
         self.assertAlmostEqual(refund_line.debit, 200000.0)
-
-    def test_settlement_reimburses_overrun(self):
-        request = self._to_disbursed(1000000.0)
-        self._submit_realization(request, 1200000.0)
-        self.assertAlmostEqual(request.difference, -200000.0)
-        request.with_user(self.user_leader).action_approval_approve()
-        request.with_user(self.user_finance_staff).action_close()
-
-        settlement = request.sudo().settlement_move_id
-        self.assertEqual(settlement.state, "posted")
-        expense_line = settlement.line_ids.filtered(
-            lambda line: line.account_id == self.expense_account
-        )
-        self.assertAlmostEqual(expense_line.debit, 1200000.0)
-        reimbursement = settlement.line_ids.filtered(
-            lambda line: line.account_id == self.bank_account and line.credit
-        )
-        self.assertAlmostEqual(reimbursement.credit, 200000.0)
-        self.assertAlmostEqual(
-            sum(settlement.line_ids.mapped("debit")),
-            sum(settlement.line_ids.mapped("credit")),
-        )
 
     def test_done_request_is_locked(self):
         request = self._to_disbursed(1000000.0)
@@ -734,4 +714,24 @@ class TestDanaRequest(TransactionCase):
         self.assertEqual(request.budget_date, today)
         request.action_submit()
         self.assertEqual(request.status, "waiting_leader")
+
+    def test_request_numbered_per_department_and_month(self):
+        first = self._create_request(amount=100000.0, user=self.budget_user)
+        second = self._create_request(amount=100000.0, user=self.budget_user)
+        code = self.dept_small.dana_code
+        period = first.request_date.strftime("%y%m")
+        self.assertEqual(first.name, f"{code}/{period}/001")
+        self.assertEqual(second.name, f"{code}/{period}/002")
+
+    def test_missing_dana_code_blocks_request(self):
+        self.dept_small.dana_code = False
+        with self.assertRaises(UserError):
+            self._create_request(amount=100000.0, user=self.budget_user)
+
+    def test_realized_above_requested_is_blocked(self):
+        request = self._to_disbursed(1000000.0)
+        with self.assertRaises(UserError):
+            self._submit_realization(request, 1100000.0)
+        self._submit_realization(request, 1000000.0)
+        self.assertEqual(request.status, "waiting_leader_realization")
 

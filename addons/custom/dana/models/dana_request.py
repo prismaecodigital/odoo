@@ -419,6 +419,14 @@ class DanaRequest(models.Model):
             else:
                 request.difference = 0.0
 
+    def _assign_request_name(self):
+        """Number the request as <department code>/YYMM/NNNN, per department and month."""
+        for request in self:
+            if not request.department_id:
+                raise UserError(_("The requester needs a department before a request can be numbered."))
+            sequence = request.department_id._dana_request_sequence()
+            request.sudo().name = sequence.next_by_id(sequence_date=request.request_date)
+
     @api.depends("processed_date", "request_date")
     def _compute_budget_date(self):
         for request in self:
@@ -428,8 +436,6 @@ class DanaRequest(models.Model):
     def create(self, vals_list):
         sequence = self.env["ir.sequence"]
         for vals in vals_list:
-            if vals.get("name", "/") == "/":
-                vals["name"] = sequence.next_by_code("dana.request") or "/"
             if not vals.get("code_voucher"):
                 vals["code_voucher"] = sequence.next_by_code(
                     "dana.request.voucher",
@@ -437,6 +443,9 @@ class DanaRequest(models.Model):
                     or fields.Date.context_today(self),
                 ) or False
         requests = super().create(vals_list)
+        for request in requests:
+            if request.name == "/":
+                request._assign_request_name()
         self.env["dana.status.history"].sudo().create([
             {"request_id": request.id, "to_status": request.status} for request in requests
         ])
@@ -843,6 +852,23 @@ class DanaRequest(models.Model):
         for expense_account, realized in realized_by_account.items():
             if realized and account:
                 self._check_budget_account(account, expense_account, realized)
+        requested_by_account = {}
+        for line in self.line_ids:
+            requested_by_account[line.account_id] = (
+                requested_by_account.get(line.account_id, 0.0) + line.amount
+            )
+        for expense_account, realized in realized_by_account.items():
+            requested = requested_by_account.get(expense_account, 0.0)
+            if self.currency_id.round(realized) > self.currency_id.round(requested):
+                raise UserError(
+                    _(
+                        "Realized amount for %(account)s is %(realized).2f, above the requested "
+                        "%(requested).2f.",
+                        account=expense_account.display_name,
+                        realized=realized,
+                        requested=requested,
+                    )
+                )
         self.write({"realization_date": fields.Date.context_today(self)})
         self.message_post(
             body=_(
