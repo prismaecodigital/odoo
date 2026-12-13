@@ -113,6 +113,7 @@ class DanaRequest(models.Model):
     request_date = fields.Date(
         default=fields.Date.context_today,
         required=True,
+        index=True,
         tracking=True,
     )
     purpose = fields.Text(required=True)
@@ -221,6 +222,7 @@ class DanaRequest(models.Model):
         string="Budget Date",
         compute="_compute_budget_date",
         store=True,
+        index=True,
         help="Date that decides the budget period: processed date if set, otherwise request date.",
     )
 
