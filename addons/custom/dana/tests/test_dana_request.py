@@ -799,3 +799,36 @@ class TestDanaRequest(TransactionCase):
         request.with_user(self.user_finance_staff).write({"processed_date": today})
         self.assertEqual(request.processed_date, today)
 
+    def test_item_coas_follow_department_budget(self):
+        # The department budget covers the expense account only, so travel is not offered.
+        travel_account = self._create_account("DANA6400", "Travel (QA access)", "expense")
+        request = self._create_request(amount=1000.0, user=self.budget_user)
+        line = request.line_ids[:1]
+        self.assertIn(self.expense_account, line.allowed_account_ids)
+        self.assertNotIn(travel_account, line.allowed_account_ids)
+        # A department with no budget offers no COA at all.
+        request.department_id = self.dept_no_budget
+        request.invalidate_recordset(["department_id"])
+        line.invalidate_recordset(["allowed_account_ids"])
+        self.assertFalse(line.allowed_account_ids)
+
+    def test_requester_can_create_and_submit_without_journal_access(self):
+        request = self.env["dana.request"].with_user(self.budget_user).create({
+            "requester_id": self.budget_user.id,
+            "purpose": "Field visit",
+            "line_ids": [(0, 0, {
+                "name": "Field visit",
+                "account_id": self.expense_account.id,
+                "amount": 100000.0,
+            })],
+        })
+        self.assertTrue(request.journal_id)
+        request.with_user(self.budget_user).action_submit()
+        self.assertEqual(request.status, "waiting_leader")
+
+    def test_form_has_no_reject_button_and_no_links_on_people(self):
+        arch = self.env.ref("dana.view_dana_request_form").arch
+        self.assertNotIn('name="action_reject"', arch)
+        self.assertIn('name="action_approval_open_refuse"', arch)
+        self.assertIn("no_open", arch)
+
