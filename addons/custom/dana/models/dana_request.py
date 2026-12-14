@@ -665,8 +665,7 @@ class DanaRequest(models.Model):
         by_account = {}
         for line in self.line_ids:
             by_account[line.account_id] = by_account.get(line.account_id, 0.0) + line.amount
-        for expense_account, requested in by_account.items():
-            self._check_budget_account(account, expense_account, requested)
+        self._check_budget_accounts(account, by_account)
 
     def _budget_position(self, account, expense_account):
         """Planned budget and committed spend for this request's department, account and period.
@@ -723,30 +722,46 @@ class DanaRequest(models.Model):
         )
         return planned, committed, lines
 
-    def _check_budget_account(self, account, expense_account, requested):
-        planned, committed, lines = self._budget_position(account, expense_account)
-        if not lines:
-            raise UserError(
-                _(
-                    "No budget covers %(department)s for account %(account)s on %(date)s.",
-                    department=self.department_id.name,
-                    account=expense_account.display_name,
-                    date=self.budget_date,
+    def _format_money(self, amount):
+        """Amount with the currency symbol and dot thousands separators, e.g. Rp 1.002.000.000."""
+        self.ensure_one()
+        currency = self.currency_id
+        amount = currency.round(amount)
+        # Whole amounts show no decimals; cents show only when the amount has them.
+        places = 0 if amount == int(amount) else currency.decimal_places
+        text = f"{abs(amount):,.{places}f}"
+        text = text.replace(",", "#").replace(".", ",").replace("#", ".")
+        sign = "-" if amount < 0 else ""
+        return f"{sign}{currency.symbol} {text}"
+
+    def _check_budget_accounts(self, account, requested_by_account):
+        """Checks every account at once and reports all of them that are over budget, each with
+        the amount it is over by."""
+        self.ensure_one()
+        over_budget = []
+        for expense_account, requested in requested_by_account.items():
+            planned, committed, lines = self._budget_position(account, expense_account)
+            if not lines:
+                raise UserError(
+                    _(
+                        "No budget covers %(department)s for account %(account)s on %(date)s.",
+                        department=self.department_id.name,
+                        account=expense_account.display_name,
+                        date=self.budget_date,
+                    )
                 )
+            over = self.currency_id.round(requested - (planned - committed))
+            if over > 0:
+                over_budget.append((expense_account, over))
+        if over_budget:
+            lines = "\n".join(
+                "* %(account)s: %(over)s" % {
+                    "account": expense_account.display_name,
+                    "over": self._format_money(over),
+                }
+                for expense_account, over in over_budget
             )
-        available = planned - committed
-        if self.currency_id.round(requested) > self.currency_id.round(available):
-            raise UserError(
-                _(
-                    "Budget exceeded for %(department)s on %(account)s: %(available).2f left of "
-                    "%(planned).2f planned, requested %(requested).2f.",
-                    department=self.department_id.name,
-                    account=expense_account.display_name,
-                    available=available,
-                    planned=planned,
-                    requested=requested,
-                )
-            )
+            raise UserError(_("You are over budget. Please check this:\n\n%(lines)s", lines=lines))
 
     # ------------------------------------------------------------------
     # Approval hooks (called by om_approval when a stage is approved or refused)
@@ -1007,17 +1022,16 @@ class DanaRequest(models.Model):
             realized_by_account[line.account_id] = (
                 realized_by_account.get(line.account_id, 0.0) + line.real_amount
             )
-        for expense_account, realized in realized_by_account.items():
-            if realized and account:
-                self._check_budget_account(account, expense_account, realized)
+        if account:
+            self._check_budget_accounts(
+                account, {acc: amt for acc, amt in realized_by_account.items() if amt}
+            )
         self.write({"realization_date": fields.Date.context_today(self)})
         self.message_post(
             body=_(
-                "Realization submitted. Spent: %(spent).2f, difference: %(diff).2f.",
-                spent=self.amount_realized,
-                diff=self.currency_id.round(
-                    self.amount_requested - self.amount_realized
-                ),
+                "Realization submitted. Spent: %(spent)s, difference: %(diff)s.",
+                spent=self._format_money(self.amount_realized),
+                diff=self._format_money(self.amount_requested - self.amount_realized),
             )
         )
         self._start_stage("waiting_leader_realization", self.realization_approver_id)
