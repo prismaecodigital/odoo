@@ -251,7 +251,7 @@ class TestDanaRequest(TransactionCase):
 
     def test_sequence_and_department(self):
         request = self._create_request()
-        self.assertTrue(request.name.startswith(f"{self.department.dana_code}/"))
+        self.assertTrue(request.name.startswith(f"{self.division.dana_code}/"))
         self.assertEqual(request.department_id, self.department)
         self.assertEqual(request.division_id, self.division)
 
@@ -718,13 +718,13 @@ class TestDanaRequest(TransactionCase):
     def test_request_numbered_per_department_and_month(self):
         first = self._create_request(amount=100000.0, user=self.budget_user)
         second = self._create_request(amount=100000.0, user=self.budget_user)
-        code = self.dept_small.dana_code
+        code = self.division.dana_code
         period = first.request_date.strftime("%y%m")
         self.assertEqual(first.name, f"{code}/{period}/001")
         self.assertEqual(second.name, f"{code}/{period}/002")
 
     def test_missing_dana_code_blocks_request(self):
-        self.dept_small.dana_code = False
+        self.division.dana_code = False
         with self.assertRaises(UserError):
             self._create_request(amount=100000.0, user=self.budget_user)
 

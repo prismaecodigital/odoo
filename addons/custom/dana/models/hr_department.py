@@ -12,7 +12,8 @@ class HrDepartment(models.Model):
 
     dana_code = fields.Char(
         string="Dana Code",
-        help="Short code used in cash request numbers, e.g. RSL gives RSL/2612/0001.",
+        help="Division code used in cash request numbers, e.g. RSL gives RSL/2612/001. "
+        "Set it on top-level divisions only.",
     )
     dana_request_sequence_id = fields.Many2one(
         "ir.sequence", string="Dana Request Sequence", copy=False, readonly=True)
@@ -69,11 +70,11 @@ class HrDepartment(models.Model):
             department.sudo().analytic_account_id = account
 
     def _dana_request_sequence(self):
-        """Per-department numbering for cash requests: <code>/YYMM/NNNN, restarting each month."""
+        """Per-division numbering for cash requests: <division code>/YYMM/NNN, restarting each month."""
         self.ensure_one()
         if not self.dana_code:
             raise UserError(
-                _("Set the Dana code on department %s before creating a cash request.", self.name))
+                _("Set the Dana code on division %s before creating a cash request.", self.name))
         prefix = f"{self.dana_code}/%(y)s%(month)s/"
         sequence = self.sudo().dana_request_sequence_id
         if not sequence:

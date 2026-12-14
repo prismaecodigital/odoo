@@ -212,7 +212,8 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 - [x] Budget-line projection vs. actuals shown on each item: planned budget and budget left (same numbers the submit check uses). Tests 40/40; RUKUN at 20.0.1.11.0.
 - [x] Budget month basis: processed date when set, otherwise request date (`budget_date`). Tests 41/41; RUKUN at 20.0.1.12.0.
 - [x] Realized amount per COA may not exceed the requested amount for that COA (decided 2026-12-13; applies to all COAs).
-- [ ] Department Dana codes on RUKUN are not set yet; requests are blocked until they are.
+- [x] Dana codes on RUKUN: set on the two divisions from the org sheet (RSS Corporate, RSL Senior Living). Numbering is per division, so departments carry no code.
+- [x] RUKUN seeded with the real org (tools/seed_test_data.py): Director Emir, Ryan Tejo as Senior Living head, departments per the sheet. The first dummy seed is archived. Administration and ICT (not in the sheet) are archived. Senior Care stays active as a test department.
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.
 - [x] Projection from `account.budget.line`; actual from `dana.request.line.real_amount` once realized, requested amount before that (rejected/cancelled excluded). Month = request date (`processed_date` not used yet).
