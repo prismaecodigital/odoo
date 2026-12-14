@@ -180,19 +180,6 @@ class DanaRequest(models.Model):
         default="TRANSFER",
         tracking=True,
     )
-    klasifikasi = fields.Selection(
-        [
-            ("Operasional", "Operasional"),
-            ("Hutang_Supplier", "Supplier Payable"),
-            ("Hutang_NonSupplier", "Non-Supplier Payable"),
-            ("COGS-MC", "COGS-MC"),
-            ("COGS-LC", "COGS-LC"),
-        ],
-        string="Classification",
-        required=True,
-        default="Operasional",
-        tracking=True,
-    )
     lampiran_ids = fields.Many2many(
         "ir.attachment",
         "dana_request_lampiran_rel",
@@ -301,7 +288,9 @@ class DanaRequest(models.Model):
         company = self.env.company
         if company.dana_journal_id:
             return company.dana_journal_id
-        return self.env["account.journal"].search(
+        # A default, not data the requester reads: looked up with elevated rights, since
+        # requesters have no access to journals.
+        return self.env["account.journal"].sudo().search(
             [("company_id", "=", company.id), ("type", "in", ("bank", "cash"))],
             limit=1,
         )

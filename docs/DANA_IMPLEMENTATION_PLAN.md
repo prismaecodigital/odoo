@@ -216,6 +216,8 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 - [x] Budget per COA: one budget position per COA; the seed budgets five COAs (Phone & Internet, Water/Electricity/Gas, Office Supplies, Maintenance, Shipping) for every active department, plus the default expense account. Test QA-A41 covers a COA over budget. Tests 44/44; RUKUN at 20.0.1.17.0.
 - [x] Request form rules (2026-12-14): requester locked to the creator; request date not before today (date picker and server); processed date only for Finance; department and division head hidden; director flag hidden (set per division); bank details removed from the request form. Tests 47/47; RUKUN at 20.0.1.18.0.
 - [x] Item COAs limited to the requester's department budget (budget date). Test QA-A45. Tests 48/48; RUKUN at 20.0.1.19.0.
+- [x] Classification (klasifikasi) removed from the voucher. Requesters can create and submit without journal access (default journal looked up with elevated rights). Test QA-A46. Tests 49/49; RUKUN at 20.0.1.20.0.
+- [x] Request form: Reject button removed (Refuse, shown to the current approver only, covers rejection); requester, department and approver are not links. Test QA-A47. Tests 50/50; RUKUN at 20.0.1.21.0.
 - [x] RUKUN seeded with the real org (tools/seed_test_data.py): Director Emir, Ryan Tejo as Senior Living head, departments per the sheet. The first dummy seed is archived. Administration and ICT (not in the sheet) are archived. Senior Care stays active as a test department.
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.

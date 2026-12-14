@@ -812,3 +812,23 @@ class TestDanaRequest(TransactionCase):
         line.invalidate_recordset(["allowed_account_ids"])
         self.assertFalse(line.allowed_account_ids)
 
+    def test_requester_can_create_and_submit_without_journal_access(self):
+        request = self.env["dana.request"].with_user(self.budget_user).create({
+            "requester_id": self.budget_user.id,
+            "purpose": "Field visit",
+            "line_ids": [(0, 0, {
+                "name": "Field visit",
+                "account_id": self.expense_account.id,
+                "amount": 100000.0,
+            })],
+        })
+        self.assertTrue(request.journal_id)
+        request.with_user(self.budget_user).action_submit()
+        self.assertEqual(request.status, "waiting_leader")
+
+    def test_form_has_no_reject_button_and_no_links_on_people(self):
+        arch = self.env.ref("dana.view_dana_request_form").arch
+        self.assertNotIn('name="action_reject"', arch)
+        self.assertIn('name="action_approval_open_refuse"', arch)
+        self.assertIn("no_open", arch)
+
