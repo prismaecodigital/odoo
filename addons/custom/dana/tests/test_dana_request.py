@@ -799,3 +799,16 @@ class TestDanaRequest(TransactionCase):
         request.with_user(self.user_finance_staff).write({"processed_date": today})
         self.assertEqual(request.processed_date, today)
 
+    def test_item_coas_follow_department_budget(self):
+        # The department budget covers the expense account only, so travel is not offered.
+        travel_account = self._create_account("DANA6400", "Travel (QA access)", "expense")
+        request = self._create_request(amount=1000.0, user=self.budget_user)
+        line = request.line_ids[:1]
+        self.assertIn(self.expense_account, line.allowed_account_ids)
+        self.assertNotIn(travel_account, line.allowed_account_ids)
+        # A department with no budget offers no COA at all.
+        request.department_id = self.dept_no_budget
+        request.invalidate_recordset(["department_id"])
+        line.invalidate_recordset(["allowed_account_ids"])
+        self.assertFalse(line.allowed_account_ids)
+

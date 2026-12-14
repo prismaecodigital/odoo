@@ -85,6 +85,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A42 | Requester creates or changes a request for another user | Blocked | `test_requester_cannot_create_or_change_for_another_user` |
 | QA-A43 | Request date before today | Blocked; today and future dates accepted | `test_request_date_cannot_be_before_today` |
 | QA-A44 | Non-finance user sets the processed date | Blocked; finance can set it | `test_only_finance_sets_processed_date` |
+| QA-A45 | Item COA picker for a department | Only COAs budgeted for the department on the budget date are offered; a department without a budget offers none | `test_item_coas_follow_department_budget` |
 
 ### QA run record
 
@@ -107,6 +108,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-14 | 20.0.1.16.0 (request numbers per division; real org seed) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0; seed run on RUKUN |
 | 2026-12-14 | 20.0.1.17.0 (budget per COA; seed budgets 5 COAs per department) | pass: 44 tests, 0 failed, 0 error(s) | pass: exit 0; seed rerun on RUKUN |
 | 2026-12-14 | 20.0.1.18.0 (request form rules: requester locked, date not in the past, processed date for finance, hidden heads and director, no bank group) | pass: 47 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-14 | 20.0.1.19.0 (item COAs limited to the department budget) | pass: 48 tests, 0 failed, 0 error(s) | pass: exit 0 |
 
 ## Entry template
 

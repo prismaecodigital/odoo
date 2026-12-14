@@ -28,6 +28,12 @@ class DanaRequestLine(models.Model):
         check_company=True,
         default=lambda self: self.env["dana.request"]._default_account("expense"),
     )
+    allowed_account_ids = fields.Many2many(
+        "account.account",
+        compute="_compute_allowed_account_ids",
+        string="Allowed Accounts",
+        help="Expense accounts budgeted for the requester's department on the request's budget date.",
+    )
     amount = fields.Monetary(required=True, currency_field="currency_id")
     real_amount = fields.Monetary(
         string="Realized",
@@ -35,6 +41,23 @@ class DanaRequestLine(models.Model):
         copy=False,
         help="The amount actually spent. Filled in during realization.",
     )
+
+    @api.depends("request_id.department_id", "request_id.budget_date")
+    def _compute_allowed_account_ids(self):
+        """Only COAs budgeted for the department can be picked for an item."""
+        for line in self:
+            request = line.request_id
+            account = request.department_id.analytic_account_id
+            accounts = self.env["account.account"]
+            if account and request.budget_date:
+                budget_lines = self.env["account.budget.line"].sudo().search([
+                    ("analytic_account_id", "=", account.id),
+                    ("budget_state", "in", ("confirm", "validate", "done")),
+                    ("date_from", "<=", request.budget_date),
+                    ("date_to", ">=", request.budget_date),
+                ])
+                accounts = budget_lines.mapped("position_id.account_ids")
+            line.allowed_account_ids = accounts
 
     @api.model_create_multi
     def create(self, vals_list):
