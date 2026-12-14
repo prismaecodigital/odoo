@@ -214,6 +214,7 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 - [x] Realized amount per COA may not exceed the requested amount for that COA (decided 2026-12-13; applies to all COAs).
 - [x] Dana codes on RUKUN: set on the two divisions from the org sheet (RSS Corporate, RSL Senior Living). Numbering is per division, so departments carry no code.
 - [x] Budget per COA: one budget position per COA; the seed budgets five COAs (Phone & Internet, Water/Electricity/Gas, Office Supplies, Maintenance, Shipping) for every active department, plus the default expense account. Test QA-A41 covers a COA over budget. Tests 44/44; RUKUN at 20.0.1.17.0.
+- [x] Request form rules (2026-12-14): requester locked to the creator; request date not before today (date picker and server); processed date only for Finance; department and division head hidden; director flag hidden (set per division); bank details removed from the request form. Tests 47/47; RUKUN at 20.0.1.18.0.
 - [x] RUKUN seeded with the real org (tools/seed_test_data.py): Director Emir, Ryan Tejo as Senior Living head, departments per the sheet. The first dummy seed is archived. Administration and ICT (not in the sheet) are archived. Senior Care stays active as a test department.
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.

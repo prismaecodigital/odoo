@@ -63,10 +63,13 @@
                     </div>
                     <group>
                         <group string="Request">
-                            <field name="requester_id" readonly="status != 'draft'"/>
+                            <field name="requester_id" readonly="1"/>
                             <field name="department_id"/>
-                            <field name="request_date" readonly="status != 'draft'"/>
-                            <field name="processed_date" readonly="status != 'draft'"/>
+                            <field name="request_date" readonly="status != 'draft'"
+                                   options="{'min_date': 'today'}"/>
+                            <field name="is_dana_finance" invisible="1"/>
+                            <field name="processed_date"
+                                   readonly="status != 'draft' or not is_dana_finance"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Amount">
@@ -75,9 +78,9 @@
                             <field name="amount_realized" readonly="1"/>
                             <field name="difference"/>
                             <field name="division_id"/>
-                            <field name="approver_leader_id"/>
-                            <field name="approver_division_head_id"/>
-                            <field name="director_required"/>
+                            <field name="approver_leader_id" invisible="1"/>
+                            <field name="approver_division_head_id" invisible="1"/>
+                            <field name="director_required" invisible="1"/>
                             <field name="approver_user_ids" widget="many2many_tags" readonly="1"/>
                         </group>
                     </group>
@@ -105,14 +108,6 @@
                                 <field name="code_voucher_lrd"/>
                                 <field name="transact_type" readonly="status != 'draft'"/>
                                 <field name="klasifikasi" readonly="status != 'draft'"/>
-                            </group>
-                            <group string="Bank Details">
-                                <field name="bank_name"
-                                       readonly="status not in ('draft', 'waiting_finance_process')"/>
-                                <field name="bank_account_number"
-                                       readonly="status not in ('draft', 'waiting_finance_process')"/>
-                                <field name="bank_account_holder"
-                                       readonly="status not in ('draft', 'waiting_finance_process')"/>
                             </group>
                         </page>
                         <page string="Documents" name="documents">

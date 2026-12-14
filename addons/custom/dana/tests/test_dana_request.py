@@ -710,7 +710,7 @@ class TestDanaRequest(TransactionCase):
         request.request_date = fields.Date.add(today, days=400)
         with self.assertRaises(UserError):
             request.action_submit()
-        request.processed_date = today
+        request.with_user(self.user_finance_staff).processed_date = today
         self.assertEqual(request.budget_date, today)
         request.action_submit()
         self.assertEqual(request.status, "waiting_leader")
@@ -768,3 +768,34 @@ class TestDanaRequest(TransactionCase):
         second = self._create_request(amount=200000.0, user=self.budget_user)
         with self.assertRaises(UserError):
             second.action_submit()
+
+    def test_requester_cannot_create_or_change_for_another_user(self):
+        other = self.user_corp_staff
+        with self.assertRaises(UserError):
+            self.env["dana.request"].with_user(self.budget_user).create({
+                "requester_id": other.id,
+                "line_ids": [(0, 0, {"name": "x", "account_id": self.expense_account.id, "amount": 1000.0})],
+                "company_id": self.company.id,
+                "journal_id": self.journal.id,
+                "advance_account_id": self.advance_account.id,
+            })
+        request = self._create_request(amount=1000.0, user=self.budget_user)
+        with self.assertRaises(UserError):
+            request.with_user(self.budget_user).write({"requester_id": other.id})
+
+    def test_request_date_cannot_be_before_today(self):
+        request = self._create_request(amount=1000.0, user=self.budget_user)
+        today = fields.Date.context_today(self.env.user)
+        request.request_date = today
+        request.request_date = fields.Date.add(today, days=3)
+        with self.assertRaises(ValidationError):
+            request.request_date = fields.Date.add(today, days=-1)
+
+    def test_only_finance_sets_processed_date(self):
+        request = self._create_request(amount=1000.0, user=self.budget_user)
+        today = fields.Date.context_today(self.env.user)
+        with self.assertRaises(UserError):
+            request.with_user(self.budget_user).write({"processed_date": today})
+        request.with_user(self.user_finance_staff).write({"processed_date": today})
+        self.assertEqual(request.processed_date, today)
+
