@@ -81,6 +81,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A38 | Realized amount above requested for a COA | Blocked at realization submit | `test_realized_above_requested_is_blocked` |
 | QA-A39 | Request numbering | `<dept code>/YYMM/NNN`, restarts each month per department | `test_request_numbered_per_department_and_month` |
 | QA-A40 | Department without Dana code | Request cannot be created until the code is set | `test_missing_dana_code_blocks_request` |
+| QA-A41 | Two COAs for one department: one COA over budget while the other has room | Blocked on the COA over budget | `test_budget_per_coa_blocks_one_coa_even_when_another_has_room` |
 
 ### QA run record
 
@@ -101,6 +102,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-13 | 20.0.1.14.0 (request number padding 3) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0 |
 | 2026-12-13 | 20.0.1.15.0 (request search filters, grouping by budget month, indexes) | pass: 43 tests, 0 failed, 0 error(s); views validated on install | pass: exit 0 |
 | 2026-12-14 | 20.0.1.16.0 (request numbers per division; real org seed) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0; seed run on RUKUN |
+| 2026-12-14 | 20.0.1.17.0 (budget per COA; seed budgets 5 COAs per department) | pass: 44 tests, 0 failed, 0 error(s) | pass: exit 0; seed rerun on RUKUN |
 
 ## Entry template
 

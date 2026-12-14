@@ -11,7 +11,7 @@ The test password is below; it is for local manual testing only.
 """
 from datetime import date
 
-TEST_PASSWORD = "DanaTest2026!"
+TEST_PASSWORD = "password"
 
 company = env.company
 env_ref = lambda xmlid: env.ref(xmlid).id  # noqa: E731
@@ -127,6 +127,10 @@ for name in OLD_DEPARTMENT_NAMES:
 
 # 2. Users, departments (tree), employees, managers.
 users = {login: ensure_user(login, name, roles) for login, name, roles, _dept in USERS}
+# Confirm the seeded users: a first login is recorded, so they are not "invited" and can log in.
+for user in users.values():
+    if not user.login_date:
+        env["res.users.log"].with_user(user).sudo().create({})
 
 departments = {}
 for key, name, parent_key, _mgr, _div, _code, _req in DEPARTMENTS:
@@ -165,9 +169,27 @@ if not company.dana_expense_account_id:
         company.dana_expense_account_id = expense.id
     print("[seed] expense account:", company.dana_expense_account_id.display_name or "none")
 
-# 4. Budget: one line per active department on the Dana expense account, this year and next.
+# 4. Budget: one line per active department and per budgeted COA, this year and next.
+# Each COA has its own budget position, so each COA is budgeted and checked separately.
+BUDGET_COA_CODES = [
+    "63110010",  # Phone & Internet
+    "63110020",  # Water, Electricity, Gas
+    "66110000",  # Office Supplies
+    "65110150",  # Maintenance Costs
+    "65110090",  # Shipping Costs
+]
 expense_account = company.dana_expense_account_id
+budget_accounts = []
 if expense_account:
+    budget_accounts.append(("Dana expense", expense_account))
+for code in BUDGET_COA_CODES:
+    account = env["account.account"].search(
+        [("code", "=", code), ("company_ids", "in", company.ids)], limit=1)
+    if account:
+        budget_accounts.append(("Dana " + account.name, account))
+    else:
+        print("[seed] COA not found, not budgeted:", code)
+if budget_accounts:
     today = date.today()
     budget = env["account.budget"].search([("name", "=", "Dana test budget"), ("company_id", "=", company.id)], limit=1)
     if not budget:
@@ -179,30 +201,31 @@ if expense_account:
         })
     if budget.state != "draft":
         budget.action_budget_draft()  # lines can only change in draft; re-confirmed below
-    position = env["account.budget.position"].search(
-        [("name", "=", "Dana expense"), ("company_id", "=", company.id)], limit=1)
-    if not position:
-        position = env["account.budget.position"].create({
-            "name": "Dana expense",
-            "account_ids": [(6, 0, [expense_account.id])],
-            "company_id": company.id,
-        })
-    for dept in departments.values():
-        if not env["account.budget.line"].search([
-            ("budget_id", "=", budget.id),
-            ("analytic_account_id", "=", dept.analytic_account_id.id),
-            ("position_id", "=", position.id),
-        ], limit=1):
-            env["account.budget.line"].create({
-                "budget_id": budget.id,
-                "analytic_account_id": dept.analytic_account_id.id,
-                "position_id": position.id,
-                "date_from": date(today.year, 1, 1),
-                "date_to": date(today.year + 1, 12, 31),
-                "planned_amount": 100000000.0,
+    for position_name, account in budget_accounts:
+        position = env["account.budget.position"].search(
+            [("name", "=", position_name), ("company_id", "=", company.id)], limit=1)
+        if not position:
+            position = env["account.budget.position"].create({
+                "name": position_name,
+                "account_ids": [(6, 0, [account.id])],
+                "company_id": company.id,
             })
+        for dept in departments.values():
+            if not env["account.budget.line"].search([
+                ("budget_id", "=", budget.id),
+                ("analytic_account_id", "=", dept.analytic_account_id.id),
+                ("position_id", "=", position.id),
+            ], limit=1):
+                env["account.budget.line"].create({
+                    "budget_id": budget.id,
+                    "analytic_account_id": dept.analytic_account_id.id,
+                    "position_id": position.id,
+                    "date_from": date(today.year, 1, 1),
+                    "date_to": date(today.year + 1, 12, 31),
+                    "planned_amount": 100000000.0 if account == expense_account else 10000000.0,
+                })
     budget.action_budget_confirm()
-    print("[seed] budget:", budget.name, budget.state)
+    print("[seed] budget:", budget.name, budget.state, "positions:", [name for name, _acc in budget_accounts])
 
 env.cr.commit()
 print("[seed] users:", sorted(users))

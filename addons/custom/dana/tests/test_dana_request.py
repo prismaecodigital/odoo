@@ -735,3 +735,36 @@ class TestDanaRequest(TransactionCase):
         self._submit_realization(request, 1000000.0)
         self.assertEqual(request.status, "waiting_leader_realization")
 
+    def test_budget_per_coa_blocks_one_coa_even_when_another_has_room(self):
+        # Two COAs for the same department: the expense account has 1,500,000, travel has 100,000.
+        travel_account = self._create_account("DANA6300", "Travel (QA COA)", "expense")
+        today = fields.Date.context_today(self.env.user)
+        travel_budget = self.env["account.budget"].create({
+            "name": "Dana QA per-COA budget",
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "company_id": self.company.id,
+        })
+        travel_position = self.env["account.budget.position"].create({
+            "name": "Dana QA travel COA",
+            "account_ids": [(6, 0, [travel_account.id])],
+            "company_id": self.company.id,
+        })
+        self.env["account.budget.line"].create({
+            "budget_id": travel_budget.id,
+            "analytic_account_id": self.dept_small.analytic_account_id.id,
+            "position_id": travel_position.id,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "planned_amount": 100000.0,
+        })
+        travel_budget.action_budget_confirm()
+        # First request: 1,400,000 on the expense COA and 50,000 on travel. Both fit.
+        first = self._create_request(amount=1400000.0, user=self.budget_user)
+        first.line_ids = [(0, 0, {"name": "Travel", "account_id": travel_account.id, "amount": 50000.0})]
+        first.action_submit()
+        self.assertEqual(first.status, "waiting_leader")
+        # Second request: 200,000 on the expense COA has only 100,000 left there, though travel has room.
+        second = self._create_request(amount=200000.0, user=self.budget_user)
+        with self.assertRaises(UserError):
+            second.action_submit()
