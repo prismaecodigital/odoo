@@ -19,6 +19,7 @@ DANA_STATUS = [
 ]
 
 REALIZED_STATUSES = (
+    "waiting_user_realization",
     "waiting_leader_realization",
     "waiting_finance_settlement",
     "done",
@@ -201,6 +202,10 @@ class DanaRequest(models.Model):
     )
 
     is_dana_finance = fields.Boolean(compute="_compute_is_dana_finance")
+    can_submit_realization = fields.Boolean(
+        compute="_compute_can_submit_realization",
+        help="The requester or their department head may submit the realization.",
+    )
     processed_date = fields.Date(
         string="Processed Date",
         tracking=True,
@@ -264,12 +269,6 @@ class DanaRequest(models.Model):
         "res.users", string="Disbursed by", readonly=True, copy=False, tracking=True
     )
     transfer_date = fields.Datetime(readonly=True, copy=False, tracking=True)
-    finance_process_date = fields.Date(
-        string="Finance Process Date",
-        copy=False,
-        tracking=True,
-        help="Date finance processes the payment. Required before the request is processed.",
-    )
     realization_leader_user_id = fields.Many2one(
         "res.users", string="Receipts Verified by", readonly=True, copy=False, tracking=True
     )
@@ -346,6 +345,32 @@ class DanaRequest(models.Model):
             request.approver_division_head_id = head
 
     @api.model
+    @api.model
+    def _check_leader_or_up(self):
+        """Department heads and above: Department Head, Director and the finance roles."""
+        if self.env.su:
+            return
+        roles = (
+            "dana.group_dana_leader",
+            "dana.group_dana_director",
+            "dana.group_dana_finance_manager",
+            "dana.group_dana_finance_staff",
+        )
+        if not any(self.env.user.has_group(xmlid) for xmlid in roles):
+            raise UserError(_("Only department heads and above can do this."))
+
+    @api.model
+    def _dana_department_account_ids(self, department):
+        """Expense accounts budgeted for a department, on any budget period."""
+        analytic = department.sudo().analytic_account_id if department else False
+        if not analytic:
+            return self.env["account.account"]
+        lines = self.env["account.budget.line"].sudo().search([
+            ("analytic_account_id", "=", analytic.id),
+            ("budget_state", "in", ("confirm", "validate", "done")),
+        ])
+        return lines.mapped("position_id.account_ids")
+
     def _resolve_approvers(self, department):
         """Department head = nearest manager from the department upward.
         Division head = manager of the top-level node of the department's tree."""
@@ -660,14 +685,20 @@ class DanaRequest(models.Model):
             return 0.0, 0.0, lines
         adjustments = self.env["dana.budget.adjustment"].sudo().search([
             ("status", "=", "approved"),
-            ("expense_account_id", "=", expense_account.id),
-            ("date_from", "<=", self.budget_date),
-            ("date_to", ">=", self.budget_date),
+            ("department_id", "=", self.department_id.id),
+            "|",
+            ("source_account_id", "=", expense_account.id),
+            ("target_account_id", "=", expense_account.id),
         ])
+        budget_date = self.budget_date
         adjustment_in = sum(
-            adjustments.filtered(lambda a: a.target_department_id == self.department_id).mapped("amount"))
+            a.amount for a in adjustments
+            if a.target_account_id == expense_account
+            and a.target_date_from <= budget_date <= a.target_date_to)
         adjustment_out = sum(
-            adjustments.filtered(lambda a: a.source_department_id == self.department_id).mapped("amount"))
+            a.amount for a in adjustments
+            if a.source_account_id == expense_account
+            and a.source_date_from <= budget_date <= a.source_date_to)
         month_start = self.budget_date.replace(day=1)
         month_end = self.budget_date.replace(day=calendar.monthrange(self.budget_date.year, self.budget_date.month)[1])
         additional = sum(self.env["dana.additional.limit"].sudo().search([
@@ -751,6 +782,22 @@ class DanaRequest(models.Model):
     def _on_approval_refused(self, request):
         refusal = request.line_ids.filtered(lambda line: line.state == "refused")[:1]
         reason = refusal.note or _("no reason given")
+        if self.status == "waiting_leader_realization":
+            # A refused realization goes back one step: the requester corrects it and submits again.
+            self.write({
+                "status": "waiting_user_realization",
+                "approval_state": "refused",
+                "rejection_reason": reason,
+                "realization_date": False,
+            })
+            self.activity_ids.unlink()
+            if self.requester_id:
+                self._schedule_activity(
+                    self.requester_id,
+                    _("Realization of %s was refused, correct it and submit again", self.name),
+                )
+            self.message_post(body=_("Realization refused, back to the requester: %s", reason))
+            return
         self.write({
             "status": "rejected",
             "approval_state": "refused",
@@ -779,8 +826,8 @@ class DanaRequest(models.Model):
 
     def _check_finance_process_date(self):
         self.ensure_one()
-        if not self.finance_process_date:
-            raise UserError(_("Fill in the finance process date before processing %s.", self.name))
+        if not self.processed_date:
+            raise UserError(_("Fill in the processed date before processing %s.", self.name))
 
     def action_open_process_wizard(self):
         """Opens the popup asking whether the request needs realization."""
@@ -812,7 +859,7 @@ class DanaRequest(models.Model):
                 "status": "done",
                 "finance_staff_user_id": self.env.user.id,
                 "transfer_date": fields.Datetime.now(),
-                "realization_date": self.finance_process_date,
+                "realization_date": self.processed_date,
                 "advance_move_id": move.id,
             }
         )
@@ -853,7 +900,7 @@ class DanaRequest(models.Model):
         move = self.env["account.move"].create({
             "move_type": "entry",
             "journal_id": journal.id,
-            "date": self.finance_process_date,
+            "date": self.processed_date,
             "ref": _("Payment %s", self.name),
             "company_id": self.company_id.id,
             "line_ids": move_lines,
@@ -903,7 +950,7 @@ class DanaRequest(models.Model):
             {
                 "move_type": "entry",
                 "journal_id": journal.id,
-                "date": self.finance_process_date or fields.Date.context_today(self),
+                "date": self.processed_date or fields.Date.context_today(self),
                 "ref": _("Cash advance %s", self.name),
                 "company_id": self.company_id.id,
                 "partner_id": partner.id if partner else False,
@@ -935,13 +982,20 @@ class DanaRequest(models.Model):
     # Stage 6-7: realization
     # ------------------------------------------------------------------
 
+    def _compute_can_submit_realization(self):
+        user = self.env.user
+        for request in self:
+            request.can_submit_realization = user in (request.requester_id, request.approver_leader_id)
+
     def action_submit_realization(self):
         self.ensure_one()
         self._check_group("dana.group_dana_user")
+        if not self.can_submit_realization:
+            raise UserError(_("Only the requester or their department head can submit the realization."))
         self._ensure_status("waiting_user_realization")
         if any(line.real_amount < 0 for line in self.line_ids):
             raise UserError(_("A realized amount cannot be negative."))
-        if not self.receipt_attachment_ids:
+        if self.amount_realized and not self.receipt_attachment_ids:
             raise UserError(_("Attach at least one receipt before submitting."))
         if not self.realization_approver_id:
             raise UserError(
@@ -956,23 +1010,6 @@ class DanaRequest(models.Model):
         for expense_account, realized in realized_by_account.items():
             if realized and account:
                 self._check_budget_account(account, expense_account, realized)
-        requested_by_account = {}
-        for line in self.line_ids:
-            requested_by_account[line.account_id] = (
-                requested_by_account.get(line.account_id, 0.0) + line.amount
-            )
-        for expense_account, realized in realized_by_account.items():
-            requested = requested_by_account.get(expense_account, 0.0)
-            if self.currency_id.round(realized) > self.currency_id.round(requested):
-                raise UserError(
-                    _(
-                        "Realized amount for %(account)s is %(realized).2f, above the requested "
-                        "%(requested).2f.",
-                        account=expense_account.display_name,
-                        realized=realized,
-                        requested=requested,
-                    )
-                )
         self.write({"realization_date": fields.Date.context_today(self)})
         self.message_post(
             body=_(
@@ -1115,13 +1152,6 @@ class DanaRequest(models.Model):
         self.activity_ids.unlink()
         self.message_post(body=_("Reset to draft."))
 
-    def action_cancel(self):
-        self.ensure_one()
-        self._check_group("dana.group_dana_user")
-        self._ensure_status("draft", "rejected")
-        self.write({"status": "cancelled"})
-        self.activity_ids.unlink()
-        self.message_post(body=_("Cancelled."))
 
     # ------------------------------------------------------------------
     # Locking

@@ -88,9 +88,22 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A45 | Item COA picker for a department | Only COAs budgeted for the department on the budget date are offered; a department without a budget offers none | `test_item_coas_follow_department_budget` |
 | QA-A46 | Requester (not Accounting) creates and submits a request | Works without journal access (the default journal is looked up with elevated rights) | `test_requester_can_create_and_submit_without_journal_access` |
 | QA-A47 | Approval buttons and links on the request form | Only Refuse (for the current approver) remains; requester, department and approver do not open their records | `test_form_has_no_reject_button_and_no_links_on_people` |
-| QA-A48 | Finance processes without a finance process date | Blocked | `test_process_needs_finance_process_date` |
+| QA-A48 | Finance processes without a processed date | Blocked | `test_process_needs_finance_process_date` |
 | QA-A49 | Finance processes without realization | Payment posted (balanced), request done, realized equals requested | `test_process_without_realization_marks_done` |
 | QA-A50 | Finance processes with realization | Cash advance paid; request waits for realization | `test_process_with_realization_opens_realization` |
+| QA-A51 | Submit Realization permission | Only the requester or their department head can submit; the button is hidden from others | `test_only_requester_or_leader_can_submit_realization`, `test_submit_realization_button_hidden_from_finance` |
+| QA-A52 | Cancel button on the request form | Removed; Reject covers it | `test_form_has_no_cancel_button` |
+| QA-A53 | Request list default filter | Opens on Active; done and rejected are hidden | `test_request_list_opens_on_active_filter` |
+| QA-A54 | Adjustments and limits: role | Only department heads and above can create or submit | `test_requester_must_be_leader_and_self` |
+| QA-A55 | Budget adjustment: COA-to-COA | Moves budget between accounts and periods of one department; a move to the same account and period is refused; accounts must be budgeted for the department | `test_adjustment_needs_another_account_or_period`, `test_adjustment_only_uses_budgeted_accounts`, `test_approved_adjustment_frees_budget` |
+| QA-A56 | Department choice | A department head sees only their own and the departments they head; the Director and finance see all | `test_department_choice_limited_to_own_departments`, `test_adjustment_department_must_be_accessible` |
+| QA-A57 | Finance view-only on adjustments and limits | Finance manager and staff can read, cannot create; plain users cannot see them | `test_finance_views_adjustments_and_limits_but_cannot_create`, `test_plain_user_cannot_see_adjustments_or_limits` |
+| QA-A58 | Difference during realization | Shows requested minus realized while the requester realizes (RSL/2612/004: 150,000 requested, 200,000 spent, difference -50,000) | `test_difference_shows_while_requester_realizes` |
+| QA-A59 | Realized amount entry | The requester can enter realized amounts in the item list during realization; other item fields stay locked | `test_requester_can_edit_realized_amount_in_form` |
+| QA-A60 | Realized above requested | Allowed when the realized spend fits the account budget (RSL/2612/004: 150,000 requested, 170,000 realized on Phone & Internet) | `test_realized_above_requested_is_allowed_within_budget` |
+| QA-A61 | Refused realization | Refusal by the realization approver returns the request to the requester with amounts kept; refusal in earlier stages still rejects | `test_refused_realization_goes_back_to_requester`, `test_refusal_by_approver_rejects_request` |
+| QA-A62 | Realization items | Requester changes item name and account, adds and removes items; the requested amount stays fixed; at least one item remains | `test_realization_items_can_be_changed_added_and_removed` |
+| QA-A63 | Zero realization | Realization submitted at zero needs no receipt | `test_zero_realization_can_be_submitted_without_receipt` |
 
 ### QA run record
 
@@ -117,6 +130,17 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-14 | 20.0.1.20.0 (classification removed; requester can create without journal access) | pass: 49 tests, 0 failed, 0 error(s) | pass: exit 0; noval create and submit checked on RUKUN |
 | 2026-12-14 | 20.0.1.21.0 (Reject button removed; no links on requester, department, approver) | pass: 50 tests, 0 failed, 0 error(s) | pass: exit 0 |
 | 2026-12-14 | 20.0.1.22.0 (finance process date; process popup with realization choice; payment without realization marks done) | pass: 53 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-14 | 20.0.1.23.0 (finance process date removed: processed date used; Submit Realization only for requester and department head) | pass: 56 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.23.0 (Cancel button removed; Reject covers it) | pass: 57 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.23.0 (request list opens on Active filter: done and rejected hidden) | pass: 58 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.23.0 (finance button renamed "Close Request") | pass: 58 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.24.0 (budget adjustments COA-to-COA within one department; adjustments and limits for department heads and up; requester fixed to self; departments and accounts limited to the user) | pass: 62 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.25.0 (finance manager and staff view-only on adjustments and limits; Companies menu for system only) | pass: 64 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.26.0 (difference shown while the requester realizes; stored values recomputed on RUKUN) | pass: 65 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded and difference recomputed |
+| 2026-12-14 | 20.0.1.27.0 (requester can enter realized amounts in the form; other item fields locked outside draft) | pass: 66 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.28.0 (realized spend may exceed the requested amount; budget is checked per account and period) | pass: 66 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.29.0 (refused realization goes back to the requester; refusal in earlier stages still rejects) | pass: 67 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.30.0 (realization: change item name and account, add and remove items, keep at least one; zero realization allowed without receipt) | pass: 69 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
 
 ## Entry template
 

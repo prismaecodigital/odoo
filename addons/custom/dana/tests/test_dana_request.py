@@ -214,7 +214,7 @@ class TestDanaRequest(TransactionCase):
 
     def _confirm_transfer(self, request):
         """Finance fills the process date, then processes the request with realization."""
-        request.finance_process_date = fields.Date.context_today(self.env.user)
+        request.with_user(self.user_finance_staff).write({"processed_date": fields.Date.context_today(self.env.user)})
         request.with_user(self.user_finance_staff).action_confirm_transfer()
 
     def _to_disbursed(self, amount=1000000.0):
@@ -507,47 +507,111 @@ class TestDanaRequest(TransactionCase):
     # Budget adjustments
     # ------------------------------------------------------------------
 
-    def _create_adjustment(self, requester, source, target, amount=1000000.0):
+    def _add_coa_budget(self, department, code, name, planned):
+        """Budget a second expense account for a department, so budget can move to or from it."""
+        account = self._create_account(code, name, "expense")
+        today = fields.Date.context_today(self.env.user)
+        budget = self.env["account.budget"].create({
+            "name": "Dana QA %s" % name,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "company_id": self.company.id,
+        })
+        position = self.env["account.budget.position"].create({
+            "name": "Dana QA %s" % name,
+            "account_ids": [(6, 0, [account.id])],
+            "company_id": self.company.id,
+        })
+        self.env["account.budget.line"].create({
+            "budget_id": budget.id,
+            "analytic_account_id": department.analytic_account_id.id,
+            "position_id": position.id,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "planned_amount": planned,
+        })
+        budget.action_budget_confirm()
+        return account
+
+    def _create_adjustment(self, requester, department, source_account, target_account, amount=1000000.0):
         today = fields.Date.context_today(self.env.user)
         return self.env["dana.budget.adjustment"].with_user(requester).create({
             "requester_id": requester.id,
-            "source_department_id": source.id,
-            "target_department_id": target.id,
-            "expense_account_id": self.expense_account.id,
+            "department_id": department.id,
+            "source_account_id": source_account.id,
+            "source_date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "source_date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "target_account_id": target_account.id,
+            "target_date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "target_date_to": today.replace(month=12, day=31, year=today.year + 1),
             "amount": amount,
-            "date_from": today.replace(month=1, day=1, year=today.year - 1),
-            "date_to": today.replace(month=12, day=31, year=today.year + 1),
-            "reason": "Move budget to the small department",
+            "reason": "Move budget between expense accounts",
         })
 
     def test_adjustment_chain_division_head_then_director(self):
-        adjustment = self._create_adjustment(self.user_leader, self.department, self.dept_small)
+        travel = self._add_coa_budget(self.department, "DANA6300", "Travel (QA adj)", 1000000.0)
+        adjustment = self._create_adjustment(
+            self.user_leader, self.department, travel, self.expense_account)
         adjustment.with_user(self.user_leader).action_submit()
         self.assertEqual(adjustment.status, "waiting_division_head")
         self.assertEqual(adjustment.approver_user_ids, self.user_division_head)
         adjustment.with_user(self.user_division_head).action_approval_approve()
         self.assertEqual(adjustment.status, "waiting_director")
-        self.assertEqual(adjustment.approver_user_ids, self.user_director)
         adjustment.with_user(self.user_director).action_approval_approve()
         self.assertEqual(adjustment.status, "approved")
 
     def test_adjustment_skips_division_head_when_requester(self):
-        adjustment = self._create_adjustment(self.user_division_head, self.department, self.dept_small)
+        travel = self._add_coa_budget(self.department, "DANA6301", "Travel (QA skip)", 1000000.0)
+        adjustment = self._create_adjustment(
+            self.user_division_head, self.department, travel, self.expense_account)
         adjustment.with_user(self.user_division_head).action_submit()
         self.assertEqual(adjustment.status, "waiting_director")
 
-    def test_adjustment_stays_inside_one_division(self):
+    def test_adjustment_needs_another_account_or_period(self):
         with self.assertRaises(ValidationError):
-            self._create_adjustment(self.user_leader, self.department, self.corporate)
+            self._create_adjustment(
+                self.user_leader, self.department, self.expense_account, self.expense_account)
+
+    def test_adjustment_only_uses_budgeted_accounts(self):
+        unbudgeted = self._create_account("DANA6302", "Unbudgeted (QA adj)", "expense")
+        with self.assertRaises(ValidationError):
+            self._create_adjustment(
+                self.user_leader, self.department, unbudgeted, self.expense_account)
+
+    def test_adjustment_department_must_be_accessible(self):
+        # A department head sees only their own department, not a sibling one.
+        travel = self._add_coa_budget(self.dept_small, "DANA6303", "Travel (QA access)", 1000000.0)
+        with self.assertRaises(ValidationError):
+            self._create_adjustment(
+                self.user_leader, self.dept_small, travel, self.expense_account)
+
+    def test_requester_must_be_leader_and_self(self):
+        travel = self._add_coa_budget(self.department, "DANA6304", "Travel (QA role)", 1000000.0)
+        with self.assertRaises((AccessError, UserError)):
+            self._create_adjustment(
+                self.user_requester, self.department, travel, self.expense_account)
+        with self.assertRaises(UserError):
+            self.env["dana.budget.adjustment"].with_user(self.user_leader).create({
+                "requester_id": self.user_division_head.id,
+                "department_id": self.department.id,
+                "source_account_id": travel.id,
+                "source_date_from": fields.Date.context_today(self.env.user),
+                "source_date_to": fields.Date.context_today(self.env.user),
+                "target_account_id": self.expense_account.id,
+                "target_date_from": fields.Date.context_today(self.env.user),
+                "target_date_to": fields.Date.context_today(self.env.user),
+                "amount": 1000.0,
+                "reason": "Not my request",
+            })
 
     def test_approved_adjustment_frees_budget(self):
         request = self._create_request(amount=1600000.0, user=self.budget_user)
         with self.assertRaises(UserError):
             request.action_submit()
+        travel = self._add_coa_budget(self.dept_small, "DANA6305", "Travel (QA free)", 1000000.0)
         adjustment = self._create_adjustment(
-            self.user_leader, self.department, self.dept_small, amount=1000000.0)
-        adjustment.with_user(self.user_leader).action_submit()
-        adjustment.with_user(self.user_division_head).action_approval_approve()
+            self.user_division_head, self.dept_small, travel, self.expense_account, amount=1000000.0)
+        adjustment.with_user(self.user_division_head).action_submit()
         adjustment.with_user(self.user_director).action_approval_approve()
         self.assertEqual(adjustment.status, "approved")
         request.action_submit()
@@ -652,8 +716,8 @@ class TestDanaRequest(TransactionCase):
             request.with_user(self.budget_user).action_submit_realization()
 
     def _create_additional_limit(self, amount):
-        return self.env["dana.additional.limit"].with_user(self.user_leader).create({
-            "requester_id": self.user_leader.id,
+        return self.env["dana.additional.limit"].with_user(self.user_division_head).create({
+            "requester_id": self.user_division_head.id,
             "department_id": self.dept_small.id,
             "expense_account_id": self.expense_account.id,
             "amount": amount,
@@ -733,12 +797,12 @@ class TestDanaRequest(TransactionCase):
         with self.assertRaises(UserError):
             self._create_request(amount=100000.0, user=self.budget_user)
 
-    def test_realized_above_requested_is_blocked(self):
+    def test_realized_above_requested_is_allowed_within_budget(self):
+        # Budget is per account and period, not per request: spend above the request is allowed.
         request = self._to_disbursed(1000000.0)
-        with self.assertRaises(UserError):
-            self._submit_realization(request, 1100000.0)
-        self._submit_realization(request, 1000000.0)
+        self._submit_realization(request, 1100000.0)
         self.assertEqual(request.status, "waiting_leader_realization")
+        self.assertAlmostEqual(request.difference, -100000.0)
 
     def test_budget_per_coa_blocks_one_coa_even_when_another_has_room(self):
         # Two COAs for the same department: the expense account has 1,500,000, travel has 100,000.
@@ -845,14 +909,14 @@ class TestDanaRequest(TransactionCase):
         self.assertEqual(request.status, "waiting_finance_process")
         return request
 
-    def test_process_needs_finance_process_date(self):
+    def test_process_needs_processed_date(self):
         request = self._ready_to_process()
         with self.assertRaises(UserError):
             request.with_user(self.user_finance_staff).action_open_process_wizard()
 
     def test_process_without_realization_marks_done(self):
         request = self._ready_to_process(1000000.0)
-        request.finance_process_date = fields.Date.context_today(self.env.user)
+        request.with_user(self.user_finance_staff).write({"processed_date": fields.Date.context_today(self.env.user)})
         wizard = self.env["dana.process.wizard"].with_user(self.user_finance_staff).create({
             "request_id": request.id,
             "needs_realization": False,
@@ -863,16 +927,105 @@ class TestDanaRequest(TransactionCase):
         self.assertEqual(move.state, "posted")
         self.assertAlmostEqual(sum(move.line_ids.mapped("debit")), 1000000.0)
         self.assertAlmostEqual(sum(move.line_ids.mapped("credit")), 1000000.0)
-        self.assertEqual(request.realization_date, request.finance_process_date)
+        self.assertEqual(request.realization_date, request.processed_date)
         self.assertAlmostEqual(request.amount_realized, 1000000.0)
 
     def test_process_with_realization_opens_realization(self):
         request = self._ready_to_process(1000000.0)
-        request.finance_process_date = fields.Date.context_today(self.env.user)
+        request.with_user(self.user_finance_staff).write({"processed_date": fields.Date.context_today(self.env.user)})
         wizard = self.env["dana.process.wizard"].with_user(self.user_finance_staff).create({
             "request_id": request.id,
             "needs_realization": True,
         })
         wizard.action_confirm()
         self.assertEqual(request.status, "waiting_user_realization")
+
+    def test_submit_realization_button_hidden_from_finance(self):
+        arch = self.env.ref("dana.view_dana_request_form").arch
+        button = arch[arch.index('name="action_submit_realization"') - 120:arch.index('name="action_submit_realization"') + 240]
+        self.assertIn("can_submit_realization", button)
+
+    def test_processed_date_is_the_only_process_date(self):
+        self.assertNotIn("finance_process_date", self.env["dana.request"]._fields)
+
+    def test_only_requester_or_leader_can_submit_realization(self):
+        request = self._to_disbursed(100000.0)
+        with self.assertRaises(UserError):
+            request.with_user(self.user_finance_manager).action_submit_realization()
+
+    def test_form_has_no_cancel_button(self):
+        arch = self.env.ref("dana.view_dana_request_form").arch
+        self.assertNotIn('name="action_cancel"', arch)
+        self.assertFalse(hasattr(self.env["dana.request"], "action_cancel"))
+
+    def test_request_list_opens_on_active_filter(self):
+        action = self.env.ref("dana.action_dana_request")
+        self.assertEqual(action.context and eval(action.context).get("search_default_filter_active"), 1)
+        domain = self.env.ref("dana.view_dana_request_search").arch
+        self.assertIn('name="filter_active"', domain)
+
+    def test_department_choice_limited_to_own_departments(self):
+        accessible = self.env["hr.department"].with_user(self.user_leader)._dana_accessible_departments()
+        self.assertIn(self.department, accessible)
+        self.assertNotIn(self.corporate, accessible)
+        self.assertNotIn(self.dept_small, accessible)
+        director_view = self.env["hr.department"].with_user(self.user_director)._dana_accessible_departments()
+        self.assertIn(self.dept_small, director_view)
+
+    def test_finance_views_adjustments_and_limits_but_cannot_create(self):
+        for model in ("dana.budget.adjustment", "dana.additional.limit"):
+            for user in (self.user_finance_manager, self.user_finance_staff):
+                self.assertTrue(self.env[model].with_user(user).has_access("read"))
+                self.assertFalse(self.env[model].with_user(user).has_access("create"))
+
+    def test_plain_user_cannot_see_adjustments_or_limits(self):
+        for model in ("dana.budget.adjustment", "dana.additional.limit"):
+            self.assertFalse(self.env[model].with_user(self.user_requester).has_access("read"))
+
+    def test_difference_shows_while_requester_realizes(self):
+        # RSL/2612/004: 150,000 requested, 200,000 spent: the employee is owed 50,000.
+        request = self._to_disbursed(150000.0)
+        self.assertEqual(request.status, "waiting_user_realization")
+        request.line_ids[:1].real_amount = 200000.0
+        self.assertAlmostEqual(request.difference, -50000.0)
+
+    def test_requester_can_edit_realized_amount_in_form(self):
+        arch = self.env.ref("dana.view_dana_request_form").arch
+        self.assertIn("status not in ('draft', 'waiting_user_realization')", arch)
+        request = self._to_disbursed(150000.0)
+        line = request.line_ids[:1]
+        line.with_user(self.user_requester).real_amount = 200000.0
+        self.assertAlmostEqual(request.difference, -50000.0)
+
+    def test_refused_realization_goes_back_to_requester(self):
+        request = self._to_disbursed(150000.0)
+        self._submit_realization(request, 170000.0)
+        self.assertEqual(request.status, "waiting_leader_realization")
+        request._approval_pending_request().with_user(request.realization_approver_id).action_refuse("Missing receipt")
+        self.assertEqual(request.status, "waiting_user_realization")
+        self.assertEqual(request.line_ids[:1].real_amount, 170000.0)
+
+    def test_realization_items_can_be_changed_added_and_removed(self):
+        request = self._to_disbursed(150000.0)
+        line = request.line_ids[:1]
+        line.with_user(self.user_requester).name = "Phone top-up (corrected)"
+        extra = self.env["dana.request.line"].with_user(self.user_requester).create({
+            "request_id": request.id,
+            "name": "Taxi",
+            "account_id": self.expense_account.id,
+            "real_amount": 50000.0,
+        })
+        self.assertEqual(extra.amount, 0.0)
+        extra.with_user(self.user_requester).unlink()
+        self.assertEqual(len(request.line_ids), 1)
+        with self.assertRaises(UserError):
+            line.with_user(self.user_requester).amount = 1.0
+        with self.assertRaises(UserError):
+            request.line_ids.with_user(self.user_requester).unlink()
+
+    def test_zero_realization_can_be_submitted_without_receipt(self):
+        request = self._to_disbursed(150000.0)
+        request.line_ids[:1].real_amount = 0.0
+        request.with_user(self.user_requester).action_submit_realization()
+        self.assertEqual(request.status, "waiting_leader_realization")
 

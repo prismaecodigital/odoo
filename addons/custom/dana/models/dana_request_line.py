@@ -62,11 +62,15 @@ class DanaRequestLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            if "amount" not in vals and "request_id" in vals:
+                # An item added while realizing was not requested: it starts at zero.
+                if self.env["dana.request"].browse(vals["request_id"]).status == "waiting_user_realization":
+                    vals["amount"] = 0.0
             if "real_amount" not in vals and "amount" in vals:
                 vals["real_amount"] = vals["amount"]
         for vals in vals_list:
             request = self.env["dana.request"].browse(vals.get("request_id"))
-            if request.exists() and request.status != "draft":
+            if request.exists() and request.status not in ("draft", "waiting_user_realization"):
                 raise UserError(
                     _("Items of request %(name)s can no longer be added in status '%(status)s'.",
                       name=request.name, status=request.status)
@@ -94,15 +98,19 @@ class DanaRequestLine(models.Model):
             line.budget_available = planned - committed - same_account
 
     def _check_editable(self, fields_changed=None):
-        """Items are fixed once the request leaves draft. During realization only the realized
-        amount may change."""
+        """Items are fixed once the request leaves draft. During realization the requester may
+        change the realized amount, the description, the account and the order, and may add or
+        remove items; the requested amount stays fixed."""
         for line in self:
             status = line.request_id.status
             if status == "draft":
                 continue
-            if (status in ("waiting_user_realization", "waiting_finance_process")
-                    and fields_changed is not None and fields_changed <= {"real_amount"}):
-                continue  # realized amounts are set on realization, or when finance pays without realization
+            if status == "waiting_user_realization" and (
+                    fields_changed is None or fields_changed <= {"real_amount", "name", "account_id", "sequence"}):
+                continue
+            if (status == "waiting_finance_process" and fields_changed is not None
+                    and fields_changed <= {"real_amount"}):
+                continue  # finance pays without realization and records the realized amounts
             raise UserError(
                 _("Items of request %(name)s can no longer be changed in status '%(status)s'.",
                   name=line.request_id.name, status=line.request_id.status)
@@ -114,4 +122,7 @@ class DanaRequestLine(models.Model):
 
     def unlink(self):
         self._check_editable()
+        for request in self.mapped("request_id"):
+            if request.status == "waiting_user_realization" and not request.line_ids - self:
+                raise UserError(_("Keep at least one item in request %s to realize.", request.name))
         return super().unlink()

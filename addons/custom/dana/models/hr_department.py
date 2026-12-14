@@ -91,3 +91,23 @@ class HrDepartment(models.Model):
             sequence.write({"prefix": prefix, "padding": 3})
         return sequence
 
+    @api.model
+    def _dana_accessible_departments(self):
+        """Departments the current user may pick on budget adjustments and additional limits.
+        The Director and finance see all departments. Anyone else sees their own department, the
+        departments they head, and every department of a division they head."""
+        user = self.env.user
+        departments = self.sudo().search([("company_id", "in", self.env.companies.ids)])
+        if any(user.has_group(xmlid) for xmlid in (
+                "dana.group_dana_director",
+                "dana.group_dana_finance_manager",
+                "dana.group_dana_finance_staff")):
+            return departments
+        Request = self.env["dana.request"].sudo()
+        own = self.env["hr.employee"].sudo().search([("user_id", "=", user.id)]).department_id
+        accessible = own
+        for department in departments:
+            leader, _division, head = Request._resolve_approvers(department)
+            if user == leader or user == head:
+                accessible |= department
+        return accessible

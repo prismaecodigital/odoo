@@ -8,15 +8,15 @@
               action="action_dana_request" sequence="10"/>
 
     <menuitem id="menu_dana_budget_adjustment" name="Budget Adjustments" parent="menu_dana_root"
-              action="action_dana_budget_adjustment" sequence="20"/>
+              action="action_dana_budget_adjustment" sequence="20" groups="dana.group_dana_leader,dana.group_dana_director,dana.group_dana_finance_manager,dana.group_dana_finance_staff"/>
 
     <menuitem id="menu_dana_additional_limit" name="Additional Limits" parent="menu_dana_root"
-              action="action_dana_additional_limit" sequence="30"/>
+              action="action_dana_additional_limit" sequence="30" groups="dana.group_dana_leader,dana.group_dana_director,dana.group_dana_finance_manager,dana.group_dana_finance_staff"/>
 
     <menuitem id="menu_dana_config" name="Configuration" parent="menu_dana_root"
               sequence="90" groups="base.group_system"/>
 
     <menuitem id="menu_dana_company" name="Companies" parent="menu_dana_config"
-              action="base.action_res_company_form" sequence="10"/>
+              action="base.action_res_company_form" sequence="10" groups="base.group_system"/>
 
 </odoo>

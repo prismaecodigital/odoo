@@ -41,16 +41,13 @@
                             groups="dana.group_dana_finance_staff"/>
                     <button name="action_submit_realization" type="object"
                             string="Submit Realization" class="btn-primary"
-                            invisible="status != 'waiting_user_realization'"
+                            invisible="status != 'waiting_user_realization' or not can_submit_realization"
                             groups="dana.group_dana_user"/>
-                    <button name="action_close" type="object" string="Close"
+                    <button name="action_close" type="object" string="Close Request"
                             class="btn-primary" invisible="status != 'waiting_finance_settlement'"
                             groups="dana.group_dana_finance_staff"/>
                     <button name="action_reset_draft" type="object" string="Reset to Draft"
                             invisible="status not in ('rejected', 'cancelled')"
-                            groups="dana.group_dana_user"/>
-                    <button name="action_cancel" type="object" string="Cancel"
-                            invisible="status not in ('draft', 'rejected')"
                             groups="dana.group_dana_user"/>
                     <field name="status" widget="statusbar"
                            statusbar_visible="draft,waiting_leader,waiting_division_head,waiting_director,waiting_finance_manager,waiting_finance_process,waiting_user_realization,waiting_leader_realization,waiting_finance_settlement,done"/>
@@ -66,10 +63,7 @@
                             <field name="request_date" readonly="status != 'draft'"
                                    options="{'min_date': 'today'}"/>
                             <field name="is_dana_finance" invisible="1"/>
-                            <field name="processed_date"
-                                   readonly="status != 'draft' or not is_dana_finance"/>
-                            <field name="finance_process_date"
-                                   readonly="status != 'waiting_finance_process' or not is_dana_finance"/>
+                            <field name="processed_date" readonly="not is_dana_finance"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Amount">
@@ -87,14 +81,16 @@
                     </group>
                     <notebook>
                         <page string="Items" name="items">
-                            <field name="line_ids" readonly="status != 'draft'">
+                            <field name="line_ids" readonly="status not in ('draft', 'waiting_user_realization')">
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
-                                    <field name="name"/>
+                                    <field name="name"
+                                           readonly="parent.status not in ('draft', 'waiting_user_realization')"/>
                                     <field name="allowed_account_ids" column_invisible="1"/>
                                     <field name="account_id"
-                                           domain="[('id', 'in', allowed_account_ids)]"/>
-                                    <field name="amount"/>
+                                           domain="[('id', 'in', allowed_account_ids)]"
+                                           readonly="parent.status not in ('draft', 'waiting_user_realization')"/>
+                                    <field name="amount" readonly="parent.status != 'draft'"/>
                                     <field name="budget_planned" readonly="1" optional="show"/>
                                     <field name="budget_available" readonly="1" optional="show"/>
                                     <field name="real_amount"
@@ -200,6 +196,8 @@
                 <field name="purpose"/>
                 <field name="code_voucher"/>
                 <field name="code_voucher_lrd"/>
+                <filter name="filter_active" string="Active"
+                        domain="[('status', 'not in', ('done', 'rejected'))]"/>
                 <filter name="my_requests" string="My Requests"
                         domain="[('requester_id', '=', uid)]"/>
                 <filter name="waiting_approval" string="Waiting Approval"
@@ -232,6 +230,7 @@
         <field name="res_model">dana.request</field>
         <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_dana_request_search"/>
+        <field name="context">{'search_default_filter_active': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Create a cash outflow request</p>
             <p>Submit a cash advance request and follow it through leader, director,
