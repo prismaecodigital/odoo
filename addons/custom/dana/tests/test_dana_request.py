@@ -212,12 +212,17 @@ class TestDanaRequest(TransactionCase):
         request.with_user(self.user_leader).action_approval_approve()
         request.with_user(self.user_division_head).action_approval_approve()
 
+    def _confirm_transfer(self, request):
+        """Finance fills the process date, then processes the request with realization."""
+        request.finance_process_date = fields.Date.context_today(self.env.user)
+        request.with_user(self.user_finance_staff).action_confirm_transfer()
+
     def _to_disbursed(self, amount=1000000.0):
         request = self._create_request(amount)
         request.action_submit()
         self._approve_department_chain(request)
         request.with_user(self.user_finance_manager).action_approval_approve()
-        request.with_user(self.user_finance_staff).action_confirm_transfer()
+        self._confirm_transfer(request)
         return request
 
     def _attach_receipt(self, request):
@@ -582,7 +587,7 @@ class TestDanaRequest(TransactionCase):
         request.action_submit()
         self._approve_department_chain(request)
         request.with_user(self.user_finance_manager).action_approval_approve()
-        request.with_user(self.user_finance_staff).action_confirm_transfer()
+        self._confirm_transfer(request)
 
         request.line_ids[0].real_amount = 250000.0
         request.line_ids[1].real_amount = 200000.0
@@ -634,7 +639,7 @@ class TestDanaRequest(TransactionCase):
         request.action_submit()
         request.with_user(self.user_division_head).action_approval_approve()
         request.with_user(self.user_finance_manager).action_approval_approve()
-        request.with_user(self.user_finance_staff).action_confirm_transfer()
+        self._confirm_transfer(request)
         request.line_ids[:1].real_amount = 1600000.0
         receipt = self.env["ir.attachment"].create({
             "name": "receipt.pdf",
@@ -680,7 +685,7 @@ class TestDanaRequest(TransactionCase):
         first.action_submit()
         first.with_user(self.user_division_head).action_approval_approve()
         first.with_user(self.user_finance_manager).action_approval_approve()
-        first.with_user(self.user_finance_staff).action_confirm_transfer()
+        self._confirm_transfer(first)
         first.line_ids[:1].real_amount = 100000.0
         receipt = self.env["ir.attachment"].create({
             "name": "receipt.pdf", "raw": b"%PDF-1.4 receipt",
@@ -831,4 +836,43 @@ class TestDanaRequest(TransactionCase):
         self.assertNotIn('name="action_reject"', arch)
         self.assertIn('name="action_approval_open_refuse"', arch)
         self.assertIn("no_open", arch)
+
+    def _ready_to_process(self, amount=1000000.0):
+        request = self._create_request(amount)
+        request.action_submit()
+        self._approve_department_chain(request)
+        request.with_user(self.user_finance_manager).action_approval_approve()
+        self.assertEqual(request.status, "waiting_finance_process")
+        return request
+
+    def test_process_needs_finance_process_date(self):
+        request = self._ready_to_process()
+        with self.assertRaises(UserError):
+            request.with_user(self.user_finance_staff).action_open_process_wizard()
+
+    def test_process_without_realization_marks_done(self):
+        request = self._ready_to_process(1000000.0)
+        request.finance_process_date = fields.Date.context_today(self.env.user)
+        wizard = self.env["dana.process.wizard"].with_user(self.user_finance_staff).create({
+            "request_id": request.id,
+            "needs_realization": False,
+        })
+        wizard.action_confirm()
+        self.assertEqual(request.status, "done")
+        move = request.sudo().advance_move_id
+        self.assertEqual(move.state, "posted")
+        self.assertAlmostEqual(sum(move.line_ids.mapped("debit")), 1000000.0)
+        self.assertAlmostEqual(sum(move.line_ids.mapped("credit")), 1000000.0)
+        self.assertEqual(request.realization_date, request.finance_process_date)
+        self.assertAlmostEqual(request.amount_realized, 1000000.0)
+
+    def test_process_with_realization_opens_realization(self):
+        request = self._ready_to_process(1000000.0)
+        request.finance_process_date = fields.Date.context_today(self.env.user)
+        wizard = self.env["dana.process.wizard"].with_user(self.user_finance_staff).create({
+            "request_id": request.id,
+            "needs_realization": True,
+        })
+        wizard.action_confirm()
+        self.assertEqual(request.status, "waiting_user_realization")
 

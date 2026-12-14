@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_dana_process_wizard_form" model="ir.ui.view">
+        <field name="name">dana.process.wizard.form</field>
+        <field name="model">dana.process.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Process Payment">
+                <group>
+                    <field name="request_id" readonly="1"/>
+                    <field name="needs_realization"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Process"
+                            class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

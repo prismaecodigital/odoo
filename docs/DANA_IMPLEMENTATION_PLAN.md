@@ -218,6 +218,7 @@ Note: Phases 0–2 below are the department and budget work. The approval track 
 - [x] Item COAs limited to the requester's department budget (budget date). Test QA-A45. Tests 48/48; RUKUN at 20.0.1.19.0.
 - [x] Classification (klasifikasi) removed from the voucher. Requesters can create and submit without journal access (default journal looked up with elevated rights). Test QA-A46. Tests 49/49; RUKUN at 20.0.1.20.0.
 - [x] Request form: Reject button removed (Refuse, shown to the current approver only, covers rejection); requester, department and approver are not links. Test QA-A47. Tests 50/50; RUKUN at 20.0.1.21.0.
+- [x] Finance processing: finance fills the finance process date; Process opens a popup asking whether the request needs realization. Yes: cash advance, then realization. No: payment posted and the request is done. Tests QA-A48 to QA-A50. Tests 53/53; RUKUN at 20.0.1.22.0.
 - [x] RUKUN seeded with the real org (tools/seed_test_data.py): Director Emir, Ryan Tejo as Senior Living head, departments per the sheet. The first dummy seed is archived. Administration and ICT (not in the sheet) are archived. Senior Care stays active as a test department.
 - [ ] `max_amount(account, date, dept) = projection − actual_out − adj_out + adj_in_period +
   adj_in_coa + additional`.

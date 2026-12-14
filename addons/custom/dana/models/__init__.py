@@ -5,3 +5,4 @@ from . import dana_budget_adjustment
 from . import dana_additional_limit
 from . import hr_department
 from . import res_company
+from . import dana_process_wizard

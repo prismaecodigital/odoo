@@ -36,7 +36,7 @@
                             class="btn-primary" invisible="not can_approve"/>
                     <button name="action_approval_open_refuse" type="object" string="Refuse"
                             invisible="not can_approve"/>
-                    <button name="action_confirm_transfer" type="object" string="Confirm Transfer"
+                    <button name="action_open_process_wizard" type="object" string="Process"
                             class="btn-primary" invisible="status != 'waiting_finance_process'"
                             groups="dana.group_dana_finance_staff"/>
                     <button name="action_submit_realization" type="object"
@@ -68,6 +68,8 @@
                             <field name="is_dana_finance" invisible="1"/>
                             <field name="processed_date"
                                    readonly="status != 'draft' or not is_dana_finance"/>
+                            <field name="finance_process_date"
+                                   readonly="status != 'waiting_finance_process' or not is_dana_finance"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Amount">
