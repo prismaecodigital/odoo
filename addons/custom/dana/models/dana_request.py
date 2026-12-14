@@ -1,7 +1,7 @@
 import calendar
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 DANA_STATUS = [
     ("draft", "Draft"),
@@ -213,6 +213,7 @@ class DanaRequest(models.Model):
         "dana.status.history", "request_id", string="Status History", copy=False
     )
 
+    is_dana_finance = fields.Boolean(compute="_compute_is_dana_finance")
     processed_date = fields.Date(
         string="Processed Date",
         tracking=True,
@@ -429,6 +430,23 @@ class DanaRequest(models.Model):
             sequence = request.division_id._dana_request_sequence()
             request.sudo().name = sequence.next_by_id(sequence_date=request.request_date)
 
+    def _compute_is_dana_finance(self):
+        is_finance = self._is_dana_finance_user()
+        for request in self:
+            request.is_dana_finance = is_finance
+
+    def _is_dana_finance_user(self):
+        user = self.env.user
+        return self.env.su or user.has_group("dana.group_dana_finance_manager") or user.has_group(
+            "dana.group_dana_finance_staff")
+
+    @api.constrains("request_date")
+    def _check_request_date(self):
+        today = fields.Date.context_today(self)
+        for request in self:
+            if request.request_date and request.request_date < today:
+                raise ValidationError(_("The request date cannot be before today."))
+
     @api.depends("processed_date", "request_date")
     def _compute_budget_date(self):
         for request in self:
@@ -437,6 +455,10 @@ class DanaRequest(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         sequence = self.env["ir.sequence"]
+        for vals in vals_list:
+            requester = vals.get("requester_id")
+            if requester and requester != self.env.uid and not self.env.su:
+                raise UserError(_("A request must be created by its requester."))
         for vals in vals_list:
             if not vals.get("code_voucher"):
                 vals["code_voucher"] = sequence.next_by_code(
@@ -1026,6 +1048,11 @@ class DanaRequest(models.Model):
     # ------------------------------------------------------------------
 
     def write(self, vals):
+        if not self.env.su:
+            if "requester_id" in vals:
+                raise UserError(_("The requester of a request cannot be changed."))
+            if "processed_date" in vals and not self._is_dana_finance_user():
+                raise UserError(_("Only Finance can set the processed date."))
         for request in self:
             if request.status == "done":
                 raise UserError(

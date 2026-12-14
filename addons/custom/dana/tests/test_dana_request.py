@@ -710,7 +710,7 @@ class TestDanaRequest(TransactionCase):
         request.request_date = fields.Date.add(today, days=400)
         with self.assertRaises(UserError):
             request.action_submit()
-        request.processed_date = today
+        request.with_user(self.user_finance_staff).processed_date = today
         self.assertEqual(request.budget_date, today)
         request.action_submit()
         self.assertEqual(request.status, "waiting_leader")
@@ -734,4 +734,68 @@ class TestDanaRequest(TransactionCase):
             self._submit_realization(request, 1100000.0)
         self._submit_realization(request, 1000000.0)
         self.assertEqual(request.status, "waiting_leader_realization")
+
+    def test_budget_per_coa_blocks_one_coa_even_when_another_has_room(self):
+        # Two COAs for the same department: the expense account has 1,500,000, travel has 100,000.
+        travel_account = self._create_account("DANA6300", "Travel (QA COA)", "expense")
+        today = fields.Date.context_today(self.env.user)
+        travel_budget = self.env["account.budget"].create({
+            "name": "Dana QA per-COA budget",
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "company_id": self.company.id,
+        })
+        travel_position = self.env["account.budget.position"].create({
+            "name": "Dana QA travel COA",
+            "account_ids": [(6, 0, [travel_account.id])],
+            "company_id": self.company.id,
+        })
+        self.env["account.budget.line"].create({
+            "budget_id": travel_budget.id,
+            "analytic_account_id": self.dept_small.analytic_account_id.id,
+            "position_id": travel_position.id,
+            "date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "planned_amount": 100000.0,
+        })
+        travel_budget.action_budget_confirm()
+        # First request: 1,400,000 on the expense COA and 50,000 on travel. Both fit.
+        first = self._create_request(amount=1400000.0, user=self.budget_user)
+        first.line_ids = [(0, 0, {"name": "Travel", "account_id": travel_account.id, "amount": 50000.0})]
+        first.action_submit()
+        self.assertEqual(first.status, "waiting_leader")
+        # Second request: 200,000 on the expense COA has only 100,000 left there, though travel has room.
+        second = self._create_request(amount=200000.0, user=self.budget_user)
+        with self.assertRaises(UserError):
+            second.action_submit()
+
+    def test_requester_cannot_create_or_change_for_another_user(self):
+        other = self.user_corp_staff
+        with self.assertRaises(UserError):
+            self.env["dana.request"].with_user(self.budget_user).create({
+                "requester_id": other.id,
+                "line_ids": [(0, 0, {"name": "x", "account_id": self.expense_account.id, "amount": 1000.0})],
+                "company_id": self.company.id,
+                "journal_id": self.journal.id,
+                "advance_account_id": self.advance_account.id,
+            })
+        request = self._create_request(amount=1000.0, user=self.budget_user)
+        with self.assertRaises(UserError):
+            request.with_user(self.budget_user).write({"requester_id": other.id})
+
+    def test_request_date_cannot_be_before_today(self):
+        request = self._create_request(amount=1000.0, user=self.budget_user)
+        today = fields.Date.context_today(self.env.user)
+        request.request_date = today
+        request.request_date = fields.Date.add(today, days=3)
+        with self.assertRaises(ValidationError):
+            request.request_date = fields.Date.add(today, days=-1)
+
+    def test_only_finance_sets_processed_date(self):
+        request = self._create_request(amount=1000.0, user=self.budget_user)
+        today = fields.Date.context_today(self.env.user)
+        with self.assertRaises(UserError):
+            request.with_user(self.budget_user).write({"processed_date": today})
+        request.with_user(self.user_finance_staff).write({"processed_date": today})
+        self.assertEqual(request.processed_date, today)
 
