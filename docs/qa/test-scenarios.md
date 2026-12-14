@@ -104,6 +104,9 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A61 | Refused realization | Refusal by the realization approver returns the request to the requester with amounts kept; refusal in earlier stages still rejects | `test_refused_realization_goes_back_to_requester`, `test_refusal_by_approver_rejects_request` |
 | QA-A62 | Realization items | Requester changes item name and account, adds and removes items; the requested amount stays fixed; at least one item remains | `test_realization_items_can_be_changed_added_and_removed` |
 | QA-A63 | Zero realization | Realization submitted at zero needs no receipt | `test_zero_realization_can_be_submitted_without_receipt` |
+| QA-A64 | Department head processes realization | The department head of the request can add, change and remove its items; another department head cannot | `test_department_head_can_process_realization_items_on_behalf` |
+| QA-A65 | Currency format in messages | Budget and realization messages show amounts as Rp 1.002.000.000 | `test_money_in_messages_uses_currency_format` |
+| QA-A66 | Over budget on several accounts | One message lists every over-budget account with the amount over | `test_every_over_budget_account_is_listed` |
 
 ### QA run record
 
@@ -141,6 +144,10 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-14 | 20.0.1.28.0 (realized spend may exceed the requested amount; budget is checked per account and period) | pass: 66 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
 | 2026-12-14 | 20.0.1.29.0 (refused realization goes back to the requester; refusal in earlier stages still rejects) | pass: 67 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
 | 2026-12-14 | 20.0.1.30.0 (realization: change item name and account, add and remove items, keep at least one; zero realization allowed without receipt) | pass: 69 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.31.0 (department head processes realization on behalf: items can be added, changed and removed on their requests) | pass: 70 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.32.0 (amounts in budget and realization messages use currency format) | pass: 71 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.33.0 (whole amounts shown without decimals, e.g. Rp 1.002.000.000) | pass: 71 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.34.0 (over-budget message lists every over-budget account with the amount over) | pass: 72 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
 
 ## Entry template
 

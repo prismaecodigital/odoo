@@ -1029,3 +1029,44 @@ class TestDanaRequest(TransactionCase):
         request.with_user(self.user_requester).action_submit_realization()
         self.assertEqual(request.status, "waiting_leader_realization")
 
+    def test_department_head_can_process_realization_items_on_behalf(self):
+        request = self._to_disbursed(150000.0)
+        line = request.line_ids[:1]
+        line.with_user(self.user_leader).name = "Phone top-up (by head)"
+        self.env["dana.request.line"].with_user(self.user_leader).create({
+            "request_id": request.id,
+            "name": "Taxi (by head)",
+            "account_id": self.expense_account.id,
+            "real_amount": 50000.0,
+        })
+        self.assertEqual(len(request.line_ids), 2)
+        with self.assertRaises(AccessError):
+            self.env["dana.request.line"].with_user(self.user_corp_leader).create({
+                "request_id": request.id,
+                "name": "Not my request",
+                "account_id": self.expense_account.id,
+                "real_amount": 1.0,
+            })
+
+    def test_money_in_messages_uses_currency_format(self):
+        request = self._create_request(amount=1000.0)
+        formatted = request._format_money(1002000000.0)
+        self.assertIn("1.002.000.000", formatted)
+        self.assertTrue(formatted.startswith(request.currency_id.symbol))
+
+    def test_every_over_budget_account_is_listed(self):
+        travel = self._add_coa_budget(self.dept_small, "DANA6306", "Travel (QA multi)", 100000.0)
+        request = self._create_request(amount=1600000.0, user=self.budget_user)
+        self.env["dana.request.line"].create({
+            "request_id": request.id,
+            "name": "Taxi",
+            "account_id": travel.id,
+            "amount": 300000.0,
+        })
+        with self.assertRaises(UserError) as cm:
+            request.action_submit()
+        message = str(cm.exception)
+        self.assertIn("You are over budget. Please check this:", message)
+        self.assertIn("* %s:" % self.expense_account.name, message)
+        self.assertIn("* %s:" % travel.name, message)
+
