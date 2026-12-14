@@ -9,9 +9,9 @@
                 <field name="name"/>
                 <field name="requester_id"/>
                 <field name="division_id"/>
-                <field name="source_department_id"/>
-                <field name="target_department_id"/>
-                <field name="expense_account_id"/>
+                <field name="department_id"/>
+                <field name="source_account_id"/>
+                <field name="target_account_id"/>
                 <field name="amount"/>
                 <field name="status" widget="badge"/>
             </list>
@@ -37,26 +37,40 @@
                 </header>
                 <sheet>
                     <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <field name="allowed_department_ids" invisible="1"/>
+                    <field name="allowed_account_ids" invisible="1"/>
                     <group>
                         <group>
-                            <field name="requester_id"/>
-                            <field name="division_id"/>
-                            <field name="source_department_id"/>
-                            <field name="target_department_id"/>
+                            <field name="requester_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="department_id" options="{'no_open': True}"
+                                   domain="[('id', 'in', allowed_department_ids)]"/>
+                            <field name="division_id" options="{'no_open': True}"/>
                         </group>
                         <group>
-                            <field name="expense_account_id"/>
                             <field name="amount"/>
                             <field name="currency_id" invisible="1"/>
-                            <field name="date_from"/>
-                            <field name="date_to"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="From">
+                            <field name="source_account_id"
+                                   domain="[('id', 'in', allowed_account_ids)]"/>
+                            <field name="source_date_from"/>
+                            <field name="source_date_to"/>
+                        </group>
+                        <group string="To">
+                            <field name="target_account_id"
+                                   domain="[('id', 'in', allowed_account_ids)]"/>
+                            <field name="target_date_from"/>
+                            <field name="target_date_to"/>
                         </group>
                     </group>
                     <field name="reason"/>
                     <group string="Approval">
-                        <field name="approver_division_head_id"/>
-                        <field name="director_approver_id"/>
-                        <field name="approver_user_ids" widget="many2many_tags" readonly="1"/>
+                        <field name="approver_division_head_id" options="{'no_open': True}"/>
+                        <field name="director_approver_id" options="{'no_open': True}"/>
+                        <field name="approver_user_ids" widget="many2many_tags" readonly="1"
+                               options="{'no_open': True}"/>
                     </group>
                 </sheet>
                 <chatter/>
@@ -106,11 +120,15 @@
                 </header>
                 <sheet>
                     <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <field name="allowed_department_ids" invisible="1"/>
+                    <field name="allowed_account_ids" invisible="1"/>
                     <group>
                         <group>
-                            <field name="requester_id"/>
-                            <field name="department_id"/>
-                            <field name="expense_account_id"/>
+                            <field name="requester_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="department_id" options="{'no_open': True}"
+                                   domain="[('id', 'in', allowed_department_ids)]"/>
+                            <field name="expense_account_id"
+                                   domain="[('id', 'in', allowed_account_ids)]"/>
                         </group>
                         <group>
                             <field name="amount"/>
@@ -120,8 +138,9 @@
                     </group>
                     <field name="reason"/>
                     <group string="Approval">
-                        <field name="director_approver_id"/>
-                        <field name="approver_user_ids" widget="many2many_tags" readonly="1"/>
+                        <field name="director_approver_id" options="{'no_open': True}"/>
+                        <field name="approver_user_ids" widget="many2many_tags" readonly="1"
+                               options="{'no_open': True}"/>
                     </group>
                 </sheet>
                 <chatter/>

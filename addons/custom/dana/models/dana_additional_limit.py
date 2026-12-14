@@ -29,8 +29,14 @@ class DanaAdditionalLimit(models.Model):
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
     currency_id = fields.Many2one(related="company_id.currency_id", readonly=True)
     requester_id = fields.Many2one("res.users", required=True, default=lambda self: self.env.user,
-                                   tracking=True)
+                                   tracking=True, readonly=True)
     department_id = fields.Many2one("hr.department", string="Department", required=True, tracking=True)
+    allowed_department_ids = fields.Many2many(
+        "hr.department", compute="_compute_allowed_department_ids",
+        help="Departments the current user may pick.")
+    allowed_account_ids = fields.Many2many(
+        "account.account", compute="_compute_allowed_account_ids",
+        help="Expense accounts budgeted for the department.")
     expense_account_id = fields.Many2one("account.account", string="Expense Account", required=True,
                                          check_company=True)
     amount = fields.Monetary(required=True, currency_field="currency_id", tracking=True)
@@ -46,6 +52,30 @@ class DanaAdditionalLimit(models.Model):
     director_user_id = fields.Many2one("res.users", readonly=True, copy=False, tracking=True)
     director_approval_date = fields.Datetime(readonly=True, copy=False)
 
+    def _compute_allowed_department_ids(self):
+        accessible = self.env["hr.department"]._dana_accessible_departments()
+        for limit in self:
+            limit.allowed_department_ids = accessible
+
+    @api.depends("department_id")
+    def _compute_allowed_account_ids(self):
+        Request = self.env["dana.request"]
+        for limit in self:
+            limit.allowed_account_ids = Request._dana_department_account_ids(limit.department_id)
+
+    @api.constrains("department_id", "expense_account_id")
+    def _check_department_and_account(self):
+        allowed = self.env["dana.request"]._dana_department_account_ids
+        accessible = self.env["hr.department"]._dana_accessible_departments()
+        for limit in self:
+            if limit.department_id not in accessible:
+                raise ValidationError(
+                    _("You can only set limits for the departments you have access to."))
+            if limit.expense_account_id not in allowed(limit.department_id):
+                raise ValidationError(
+                    _("%s is not budgeted for %s.", limit.expense_account_id.display_name,
+                      limit.department_id.name))
+
     @api.depends("company_id")
     def _compute_director_approver(self):
         for limit in self:
@@ -59,9 +89,18 @@ class DanaAdditionalLimit(models.Model):
             if limit.amount <= 0:
                 raise ValidationError(_("The additional limit must be greater than zero."))
 
+    def write(self, vals):
+        if "requester_id" in vals and not self.env.su:
+            raise UserError(_("The requester of an additional limit cannot be changed."))
+        return super().write(vals)
+
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.su:
+            self.env["dana.request"]._check_leader_or_up()
         for vals in vals_list:
+            if not self.env.su and vals.get("requester_id", self.env.uid) != self.env.uid:
+                raise UserError(_("You can only create an additional limit for yourself."))
             if vals.get("name", "/") == "/":
                 vals["name"] = self.env["ir.sequence"].next_by_code("dana.additional.limit") or "/"
         return super().create(vals_list)
@@ -70,6 +109,7 @@ class DanaAdditionalLimit(models.Model):
         self.ensure_one()
         if self.status != "draft":
             raise UserError(_("Only a draft can be submitted."))
+        self.env["dana.request"]._check_leader_or_up()
         if not self.director_approver_id:
             raise UserError(_("No Director is set for the company."))
         self.write({"status": "waiting_director", "approval_state": "to_approve"})

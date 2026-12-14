@@ -5,9 +5,11 @@ access_dana_request_director,Dana request director,dana.request,dana.group_dana_
 access_dana_request_finance_manager,Dana request finance manager,dana.request,dana.group_dana_finance_manager,ru,
 access_dana_request_finance_staff,Dana request finance staff,dana.request,dana.group_dana_finance_staff,ru,
 dana_request_company_rule,Dana request multi-company,dana.request,,crud,"[('company_id', 'in', company_ids)]"
-access_dana_adjustment_user,Dana adjustment requester,dana.budget.adjustment,dana.group_dana_user,cru,"[('requester_id', '=', user.id)]"
+access_dana_adjustment_leader_requester,Dana adjustment requester (department head and up),dana.budget.adjustment,dana.group_dana_leader,cru,"[('requester_id', '=', user.id)]"
 access_dana_adjustment_leader,Dana adjustment division head,dana.budget.adjustment,dana.group_dana_leader,r,"[('approver_division_head_id', '=', user.id)]"
 access_dana_adjustment_director,Dana adjustment director,dana.budget.adjustment,dana.group_dana_director,r,
+access_dana_adjustment_finance_manager,Dana adjustment finance manager (view),dana.budget.adjustment,dana.group_dana_finance_manager,r,
+access_dana_adjustment_finance_staff,Dana adjustment finance staff (view),dana.budget.adjustment,dana.group_dana_finance_staff,r,
 access_dana_adjustment_company,Dana adjustment multi-company,dana.budget.adjustment,,crud,"[('company_id', 'in', company_ids)]"
 access_dana_request_line_user,Dana request item requester,dana.request.line,dana.group_dana_user,crud,"[('request_id.requester_id', '=', user.id)]"
 access_dana_request_line_leader,Dana request item department head,dana.request.line,dana.group_dana_leader,ru,"['|', '|', '|', ('request_id.approver_leader_id', '=', user.id), ('request_id.approver_division_head_id', '=', user.id), ('request_id.leader_user_id', '=', user.id), ('request_id.division_head_user_id', '=', user.id)]"
@@ -18,8 +20,10 @@ access_dana_request_line_company,Dana request item multi-company,dana.request.li
 access_dana_status_history_user,Dana status history requester,dana.status.history,dana.group_dana_user,r,"[('request_id.requester_id', '=', user.id)]"
 access_dana_status_history_leader,Dana status history department head,dana.status.history,dana.group_dana_leader,r,"['|', '|', '|', ('request_id.approver_leader_id', '=', user.id), ('request_id.approver_division_head_id', '=', user.id), ('request_id.leader_user_id', '=', user.id), ('request_id.division_head_user_id', '=', user.id)]"
 access_dana_status_history_company,Dana status history multi-company,dana.status.history,,crud,"[('request_id.company_id', 'in', company_ids)]"
-access_dana_additional_user,Dana additional limit requester,dana.additional.limit,dana.group_dana_user,cru,"[('requester_id', '=', user.id)]"
+access_dana_additional_leader_requester,Dana additional limit requester (department head and up),dana.additional.limit,dana.group_dana_leader,cru,"[('requester_id', '=', user.id)]"
 access_dana_additional_director,Dana additional limit director,dana.additional.limit,dana.group_dana_director,r,
+access_dana_additional_finance_manager,Dana additional limit finance manager (view),dana.additional.limit,dana.group_dana_finance_manager,r,
+access_dana_additional_finance_staff,Dana additional limit finance staff (view),dana.additional.limit,dana.group_dana_finance_staff,r,
 access_dana_additional_company,Dana additional limit multi-company,dana.additional.limit,,crud,"[('company_id', 'in', company_ids)]"
 access_dana_process_wizard_staff,Dana process wizard finance staff,dana.process.wizard,dana.group_dana_finance_staff,crud,
 access_dana_process_wizard_manager,Dana process wizard finance manager,dana.process.wizard,dana.group_dana_finance_manager,crud,
