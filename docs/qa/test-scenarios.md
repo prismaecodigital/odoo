@@ -88,6 +88,9 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A45 | Item COA picker for a department | Only COAs budgeted for the department on the budget date are offered; a department without a budget offers none | `test_item_coas_follow_department_budget` |
 | QA-A46 | Requester (not Accounting) creates and submits a request | Works without journal access (the default journal is looked up with elevated rights) | `test_requester_can_create_and_submit_without_journal_access` |
 | QA-A47 | Approval buttons and links on the request form | Only Refuse (for the current approver) remains; requester, department and approver do not open their records | `test_form_has_no_reject_button_and_no_links_on_people` |
+| QA-A48 | Finance processes without a finance process date | Blocked | `test_process_needs_finance_process_date` |
+| QA-A49 | Finance processes without realization | Payment posted (balanced), request done, realized equals requested | `test_process_without_realization_marks_done` |
+| QA-A50 | Finance processes with realization | Cash advance paid; request waits for realization | `test_process_with_realization_opens_realization` |
 
 ### QA run record
 
@@ -113,6 +116,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-14 | 20.0.1.19.0 (item COAs limited to the department budget) | pass: 48 tests, 0 failed, 0 error(s) | pass: exit 0 |
 | 2026-12-14 | 20.0.1.20.0 (classification removed; requester can create without journal access) | pass: 49 tests, 0 failed, 0 error(s) | pass: exit 0; noval create and submit checked on RUKUN |
 | 2026-12-14 | 20.0.1.21.0 (Reject button removed; no links on requester, department, approver) | pass: 50 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-14 | 20.0.1.22.0 (finance process date; process popup with realization choice; payment without realization marks done) | pass: 53 tests, 0 failed, 0 error(s) | pass: exit 0 |
 
 ## Entry template
 

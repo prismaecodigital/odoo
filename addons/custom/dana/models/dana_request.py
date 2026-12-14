@@ -264,6 +264,12 @@ class DanaRequest(models.Model):
         "res.users", string="Disbursed by", readonly=True, copy=False, tracking=True
     )
     transfer_date = fields.Datetime(readonly=True, copy=False, tracking=True)
+    finance_process_date = fields.Date(
+        string="Finance Process Date",
+        copy=False,
+        tracking=True,
+        help="Date finance processes the payment. Required before the request is processed.",
+    )
     realization_leader_user_id = fields.Many2one(
         "res.users", string="Receipts Verified by", readonly=True, copy=False, tracking=True
     )
@@ -771,10 +777,95 @@ class DanaRequest(models.Model):
     # Stage 4-5: disbursement
     # ------------------------------------------------------------------
 
+    def _check_finance_process_date(self):
+        self.ensure_one()
+        if not self.finance_process_date:
+            raise UserError(_("Fill in the finance process date before processing %s.", self.name))
+
+    def action_open_process_wizard(self):
+        """Opens the popup asking whether the request needs realization."""
+        self.ensure_one()
+        self._check_group("dana.group_dana_finance_staff")
+        self._ensure_status("waiting_finance_process")
+        self._check_finance_process_date()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Process Payment"),
+            "res_model": "dana.process.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_request_id": self.id},
+        }
+
+    def action_process_without_realization(self):
+        """Finance pays and the request is done: no cash advance, no realization."""
+        self.ensure_one()
+        self._check_group("dana.group_dana_finance_staff")
+        self._ensure_status("waiting_finance_process")
+        self._check_finance_process_date()
+        move = self._create_direct_payment_move()
+        # Finance may read items but not write them; this step is limited to finance above.
+        for line in self.line_ids.sudo():
+            line.real_amount = line.amount
+        self.write(
+            {
+                "status": "done",
+                "finance_staff_user_id": self.env.user.id,
+                "transfer_date": fields.Datetime.now(),
+                "realization_date": self.finance_process_date,
+                "advance_move_id": move.id,
+            }
+        )
+        self.message_post(
+            body=_("Paid without realization. Journal entry %(move)s posted.", move=move.name)
+        )
+
+    def _create_direct_payment_move(self):
+        self.ensure_one()
+        journal = self.journal_id
+        bank_account = journal.default_account_id
+        if not bank_account:
+            raise UserError(
+                _(
+                    "Configure a default account on the cash/bank journal %(journal)s.",
+                    journal=journal.display_name,
+                )
+            )
+        by_account = {}
+        for line in self.line_ids:
+            by_account[line.account_id] = by_account.get(line.account_id, 0.0) + line.amount
+        total = self.currency_id.round(sum(by_account.values()))
+        move_lines = [
+            fields.Command.create({
+                "name": _("Payment for %s", self.name),
+                "account_id": account.id,
+                "debit": self.currency_id.round(amount),
+                "credit": 0.0,
+            })
+            for account, amount in by_account.items()
+        ]
+        move_lines.append(fields.Command.create({
+            "name": _("Payment for %s", self.name),
+            "account_id": bank_account.id,
+            "debit": 0.0,
+            "credit": total,
+        }))
+        move = self.env["account.move"].create({
+            "move_type": "entry",
+            "journal_id": journal.id,
+            "date": self.finance_process_date,
+            "ref": _("Payment %s", self.name),
+            "company_id": self.company_id.id,
+            "line_ids": move_lines,
+        })
+        move.action_post()
+        return move
+
     def action_confirm_transfer(self):
         self.ensure_one()
         self._check_group("dana.group_dana_finance_staff")
         self._ensure_status("waiting_finance_process")
+        self._check_finance_process_date()
         move = self._create_advance_move()
         self.write(
             {
@@ -812,7 +903,7 @@ class DanaRequest(models.Model):
             {
                 "move_type": "entry",
                 "journal_id": journal.id,
-                "date": fields.Date.context_today(self),
+                "date": self.finance_process_date or fields.Date.context_today(self),
                 "ref": _("Cash advance %s", self.name),
                 "company_id": self.company_id.id,
                 "partner_id": partner.id if partner else False,

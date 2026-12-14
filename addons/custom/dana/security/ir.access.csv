@@ -21,3 +21,5 @@ access_dana_status_history_company,Dana status history multi-company,dana.status
 access_dana_additional_user,Dana additional limit requester,dana.additional.limit,dana.group_dana_user,cru,"[('requester_id', '=', user.id)]"
 access_dana_additional_director,Dana additional limit director,dana.additional.limit,dana.group_dana_director,r,
 access_dana_additional_company,Dana additional limit multi-company,dana.additional.limit,,crud,"[('company_id', 'in', company_ids)]"
+access_dana_process_wizard_staff,Dana process wizard finance staff,dana.process.wizard,dana.group_dana_finance_staff,crud,
+access_dana_process_wizard_manager,Dana process wizard finance manager,dana.process.wizard,dana.group_dana_finance_manager,crud,

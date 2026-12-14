@@ -100,8 +100,9 @@ class DanaRequestLine(models.Model):
             status = line.request_id.status
             if status == "draft":
                 continue
-            if status == "waiting_user_realization" and fields_changed is not None and fields_changed <= {"real_amount"}:
-                continue
+            if (status in ("waiting_user_realization", "waiting_finance_process")
+                    and fields_changed is not None and fields_changed <= {"real_amount"}):
+                continue  # realized amounts are set on realization, or when finance pays without realization
             raise UserError(
                 _("Items of request %(name)s can no longer be changed in status '%(status)s'.",
                   name=line.request_id.name, status=line.request_id.status)
