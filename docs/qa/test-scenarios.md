@@ -100,6 +100,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-13 | 20.0.1.13.0 (realized cap per COA; request numbers per department) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0; departments on RUKUN have no Dana code yet |
 | 2026-12-13 | 20.0.1.14.0 (request number padding 3) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0 |
 | 2026-12-13 | 20.0.1.15.0 (request search filters, grouping by budget month, indexes) | pass: 43 tests, 0 failed, 0 error(s); views validated on install | pass: exit 0 |
+| 2026-12-14 | 20.0.1.16.0 (request numbers per division; real org seed) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0; seed run on RUKUN |
 
 ## Entry template
 

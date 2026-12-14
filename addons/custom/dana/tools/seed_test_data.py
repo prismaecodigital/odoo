@@ -1,12 +1,15 @@
-"""Manual-test seed for Dana: divisions, departments, employees and one user per role.
+"""Manual-test seed for Dana: the real RUKUN org (simple structure), users and employees.
 
 Run against a database that has `dana` installed (not in production):
 
     docker exec -i odoo-odoo-1 odoo shell -d RUKUN --no-http < addons/custom/dana/tools/seed_test_data.py
 
-Idempotent: existing logins, departments and employees are reused. Commits at the end.
+Structure: top-level divisions (Corporate = RSS, Senior Living = RSL) with departments below.
+Idempotent: existing records are reused by name and parent; old dummy records from the first
+seed are archived (not deleted) so existing data keeps its references. Commits at the end.
 The test password is below; it is for local manual testing only.
 """
+from datetime import date
 
 TEST_PASSWORD = "DanaTest2026!"
 
@@ -21,34 +24,51 @@ GROUPS = {
     "staff": "dana.group_dana_finance_staff",
 }
 
-# login, display name, Dana roles, department code (None = no department)
+# login, display name, Dana roles, department key (None = no department)
 USERS = [
-    ("doni", "Doni (Staff, Senior Living)", ["user"], "SL-OPS"),
-    ("greg", "Greg (Head, SL Operations)", ["user", "leader"], "SL-OPS"),
-    ("mira", "Mira (Staff, SL Empty Dept)", ["user"], "SL-EMPTY"),
-    ("nanny", "Nanny (Head of Senior Living)", ["user", "leader"], "SL"),
-    ("susy", "Susy (Head, Corporate Ops)", ["user", "leader"], "CORP-OPS"),
-    ("rafi", "Rafi (Staff, Corporate Ops)", ["user"], "CORP-OPS"),
-    ("john", "John (Head of Corporate, Director)", ["user", "leader", "director"], "CORP"),
+    ("emir", "Emir", ["user", "leader", "director"], "CORP"),
+    ("nashief", "Nashief", ["user", "leader"], "BD"),
+    ("fandy", "Fandy", ["user", "leader"], "RS"),
+    ("rani", "Rani", ["user", "leader"], "MKT_RSS"),
+    ("denada", "Denada", ["user", "leader"], "CNS"),
+    ("ryan", "Ryan Tejo", ["user", "leader"], "SL"),
+    ("dwi", "Dwi Bagus", ["user"], "OPS"),
+    ("awaliah", "Awaliah", ["user"], "ACT"),
+    ("aufal", "Aufal", ["user"], "MKT_RSL"),
+    ("noval", "Noval", ["user"], "LIFE"),
+    ("yanthi", "Yanthi", ["user"], "RES"),
+    # Finance is not in the org sheet; these are the company-wide Dana finance roles.
     ("sisca", "Sisca (Finance Manager)", ["user", "fm"], None),
     ("leo", "Leo (Finance Staff)", ["user", "staff"], None),
 ]
 
-# code, name, parent code, manager login, is_division, requires_director
+# key, name, parent key, manager login, is_division, division code, requires_director
+# Division Director approval comes from the org sheet: RSS TRUE, RSL FALSE.
 DEPARTMENTS = [
-    ("SL", "Senior Living", None, "nanny", True, False),
-    ("SL-OPS", "SL Operations", "SL", "greg", False, False),
-    ("SL-EMPTY", "SL Empty Dept (no manager)", "SL", None, False, False),
-    ("CORP", "Corporate", None, "john", True, True),
-    ("CORP-OPS", "Corporate Ops", "CORP", "susy", False, False),
+    ("CORP", "Corporate", None, "emir", True, "RSS", True),
+    ("BD", "Brand & Development", "CORP", "nashief", False, None, True),
+    ("RS", "Relation & Support", "CORP", "fandy", False, None, True),
+    ("MKT_RSS", "Marketing", "CORP", "rani", False, None, True),
+    ("CNS", "Counseling", "CORP", "denada", False, None, True),
+    ("SL", "Senior Living", None, "ryan", True, "RSL", False),
+    ("OPS", "Operation", "SL", "ryan", False, None, False),
+    ("ACT", "Activity", "SL", "ryan", False, None, False),
+    ("MKT_RSL", "Marketing", "SL", "ryan", False, None, False),
+    ("LIFE", "Life Enrichment", "SL", "ryan", False, None, False),
+    ("RES", "Residence", "SL", "ryan", False, None, False),
 ]
 
-# Company defaults for finance and the Director (John is Corporate head and company Director).
-COMPANY_DEFAULTS = {"fm": "sisca", "staff": "leo", "director": "john"}
+# Records from the first dummy seed: archived, not deleted.
+OLD_USER_LOGINS = ["doni", "greg", "mira", "nanny", "susy", "rafi", "john"]
+# Not in the org sheet; archived when empty (no employees, no sub-departments).
+OLD_DEPARTMENT_NAMES = ["SL Operations", "SL Empty Dept (no manager)", "Corporate Ops", "Administration", "ICT"]
+
+COMPANY_DEFAULTS = {"fm": "sisca", "staff": "leo", "director": "emir"}
 
 
 def user_for(login):
-    return env["res.users"].search([("login", "=", login)], limit=1)
+    return env["res.users"].with_context(active_test=False).search(
+        [("login", "=", login)], limit=1)
 
 
 def ensure_user(login, name, roles):
@@ -65,48 +85,71 @@ def ensure_user(login, name, roles):
             "password": TEST_PASSWORD,
         })
     else:
-        user.write({"group_ids": [(4, gid) for gid in group_ids]})
+        user.write({"active": True, "group_ids": [(4, gid) for gid in group_ids]})
     return user
 
 
 def ensure_employee(name, user, department):
-    employee = env["hr.employee"].search(
+    employee = env["hr.employee"].with_context(active_test=False).search(
         [("user_id", "=", user.id), ("company_id", "=", company.id)], limit=1)
     if not employee:
         employee = env["hr.employee"].create({"name": name, "user_id": user.id, "company_id": company.id})
+    employee.active = True
     if department:
         employee.department_id = department.id
     return employee
 
 
+def ensure_department(name, parent):
+    dept = env["hr.department"].search(
+        [("name", "=", name), ("parent_id", "=", parent.id if parent else False),
+         ("company_id", "=", company.id)], limit=1)
+    if not dept:
+        dept = env["hr.department"].create({
+            "name": name,
+            "parent_id": parent.id if parent else False,
+            "company_id": company.id,
+        })
+    dept.active = True
+    return dept
+
+
+# 1. Archive the first dummy seed.
+for login in OLD_USER_LOGINS:
+    old = user_for(login)
+    if old:
+        env["hr.employee"].with_context(active_test=False).search(
+            [("user_id", "=", old.id)]).write({"active": False})
+        old.active = False
+for name in OLD_DEPARTMENT_NAMES:
+    for old in env["hr.department"].search([("name", "=", name), ("company_id", "=", company.id)]):
+        old.active = False
+
+# 2. Users, departments (tree), employees, managers.
 users = {login: ensure_user(login, name, roles) for login, name, roles, _dept in USERS}
 
 departments = {}
-for code, name, parent_code, _mgr, _div, _req in DEPARTMENTS:
-    dept = env["hr.department"].search([("name", "=", name), ("company_id", "=", company.id)], limit=1)
-    if not dept:
-        dept = env["hr.department"].create({"name": name, "company_id": company.id})
-    if not dept.dana_code:
-        dept.dana_code = code
-    departments[code] = dept
-for code, name, parent_code, _mgr, _div, requires_director in DEPARTMENTS:
-    dept = departments[code]
+for key, name, parent_key, _mgr, _div, _code, _req in DEPARTMENTS:
+    parent = departments[parent_key] if parent_key else False
+    departments[key] = ensure_department(name, parent)
+
+# Division codes are on divisions only; departments carry none.
+for dept in env["hr.department"].search([("company_id", "=", company.id)]):
+    if dept not in departments.values():
+        dept.dana_code = False  # codes left from the first seed on records this seed does not use
+for key, _name, _parent, _mgr, is_division, code, requires_director in DEPARTMENTS:
+    dept = departments[key]
     dept.write({
-        "parent_id": departments[parent_code].id if parent_code else False,
+        "dana_code": code if is_division else False,
         "dana_requires_director": requires_director,
     })
 
-# Each user's employee record goes into their department; managers are set on departments.
-for login, name, _roles, dept_code in USERS:
-    dept = departments[dept_code] if dept_code else False
-    ensure_employee(name, users[login], dept)
+for login, name, _roles, dept_key in USERS:
+    ensure_employee(name, users[login], departments[dept_key] if dept_key else False)
 
-for code, name, parent_code, manager_login, _div, _req in DEPARTMENTS:
-    if manager_login:
-        departments[code].manager_id = ensure_employee(
-            [n for lg, n, *_ in USERS if lg == manager_login][0], users[manager_login], None).id
-    else:
-        departments[code].manager_id = False
+for key, _name, _parent, manager_login, *_rest in DEPARTMENTS:
+    departments[key].manager_id = ensure_employee(
+        [u[1] for u in USERS if u[0] == manager_login][0], users[manager_login], None).id
 
 company.write({
     "dana_finance_manager_user_id": users[COMPANY_DEFAULTS["fm"]].id,
@@ -114,7 +157,7 @@ company.write({
     "dana_director_user_id": users[COMPANY_DEFAULTS["director"]].id,
 })
 
-# Expense account for the budget: the company default, else the first expense account of the chart.
+# 3. Expense account for the budget: the company default, else the first expense account.
 if not company.dana_expense_account_id:
     expense = env["account.account"].search(
         [("account_type", "in", ("expense", "expense_direct_cost")), ("company_ids", "in", company.ids)], limit=1)
@@ -122,25 +165,34 @@ if not company.dana_expense_account_id:
         company.dana_expense_account_id = expense.id
     print("[seed] expense account:", company.dana_expense_account_id.display_name or "none")
 
-# Budget for manual tests: one line per department on the Dana expense account, this year and next.
+# 4. Budget: one line per active department on the Dana expense account, this year and next.
 expense_account = company.dana_expense_account_id
 if expense_account:
+    today = date.today()
     budget = env["account.budget"].search([("name", "=", "Dana test budget"), ("company_id", "=", company.id)], limit=1)
     if not budget:
-        from datetime import date
-        today = date.today()
         budget = env["account.budget"].create({
             "name": "Dana test budget",
             "date_from": date(today.year, 1, 1),
             "date_to": date(today.year + 1, 12, 31),
             "company_id": company.id,
         })
+    if budget.state != "draft":
+        budget.action_budget_draft()  # lines can only change in draft; re-confirmed below
+    position = env["account.budget.position"].search(
+        [("name", "=", "Dana expense"), ("company_id", "=", company.id)], limit=1)
+    if not position:
         position = env["account.budget.position"].create({
             "name": "Dana expense",
             "account_ids": [(6, 0, [expense_account.id])],
             "company_id": company.id,
         })
-        for dept in departments.values():
+    for dept in departments.values():
+        if not env["account.budget.line"].search([
+            ("budget_id", "=", budget.id),
+            ("analytic_account_id", "=", dept.analytic_account_id.id),
+            ("position_id", "=", position.id),
+        ], limit=1):
             env["account.budget.line"].create({
                 "budget_id": budget.id,
                 "analytic_account_id": dept.analytic_account_id.id,
@@ -149,10 +201,11 @@ if expense_account:
                 "date_to": date(today.year + 1, 12, 31),
                 "planned_amount": 100000000.0,
             })
-        budget.action_budget_confirm()
+    budget.action_budget_confirm()
     print("[seed] budget:", budget.name, budget.state)
 
 env.cr.commit()
 print("[seed] users:", sorted(users))
-print("[seed] departments:", {code: (dept.complete_name, dept.manager_id.name or '-') for code, dept in departments.items()})
+print("[seed] divisions:", {d.name: d.dana_code for d in departments.values() if d.dana_code})
+print("[seed] departments:", {key: (dept.complete_name, dept.manager_id.name or '-') for key, dept in departments.items()})
 print("[seed] password set for seeded users (see TEST_PASSWORD in this file)")

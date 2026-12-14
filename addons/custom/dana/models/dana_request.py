@@ -422,11 +422,11 @@ class DanaRequest(models.Model):
                 request.difference = 0.0
 
     def _assign_request_name(self):
-        """Number the request as <department code>/YYMM/NNNN, per department and month."""
+        """Number the request as <division code>/YYMM/NNN, per division and month."""
         for request in self:
-            if not request.department_id:
-                raise UserError(_("The requester needs a department before a request can be numbered."))
-            sequence = request.department_id._dana_request_sequence()
+            if not request.division_id:
+                raise UserError(_("The requester needs a department in a division before a request can be numbered."))
+            sequence = request.division_id._dana_request_sequence()
             request.sudo().name = sequence.next_by_id(sequence_date=request.request_date)
 
     @api.depends("processed_date", "request_date")
