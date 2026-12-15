@@ -1,3 +1,4 @@
+import calendar
 import re
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -538,12 +539,10 @@ class TestDanaRequest(TransactionCase):
         return self.env["dana.budget.adjustment"].with_user(requester).create({
             "requester_id": requester.id,
             "department_id": department.id,
+            "adjustment_type": "account",
             "source_account_id": source_account.id,
-            "source_date_from": today.replace(month=1, day=1, year=today.year - 1),
-            "source_date_to": today.replace(month=12, day=31, year=today.year + 1),
+            "source_date_from": today,
             "target_account_id": target_account.id,
-            "target_date_from": today.replace(month=1, day=1, year=today.year - 1),
-            "target_date_to": today.replace(month=12, day=31, year=today.year + 1),
             "amount": amount,
             "reason": "Move budget between expense accounts",
         })
@@ -1070,3 +1069,49 @@ class TestDanaRequest(TransactionCase):
         self.assertIn("* %s:" % self.expense_account.name, message)
         self.assertIn("* %s:" % travel.name, message)
 
+    def test_period_adjustment_moves_between_periods_of_one_account(self):
+        today = fields.Date.context_today(self.env.user)
+        adjustment = self.env["dana.budget.adjustment"].with_user(self.user_leader).create({
+            "requester_id": self.user_leader.id,
+            "department_id": self.department.id,
+            "adjustment_type": "period",
+            "source_account_id": self.expense_account.id,
+            "source_date_from": today.replace(month=1, day=1, year=today.year - 1),
+            "source_date_to": today.replace(month=12, day=31, year=today.year - 1),
+            "target_date_from": today.replace(month=1, day=1, year=today.year),
+            "target_date_to": today.replace(month=12, day=31, year=today.year),
+            "amount": 500000.0,
+            "reason": "Move to next year",
+        })
+        self.assertEqual(adjustment.target_account_id, self.expense_account)
+
+    def test_account_move_shares_one_period(self):
+        travel = self._add_coa_budget(self.department, "DANA6307", "Travel (QA route)", 1000000.0)
+        today = fields.Date.context_today(self.env.user)
+        adjustment = self.env["dana.budget.adjustment"].with_user(self.user_leader).create({
+            "requester_id": self.user_leader.id,
+            "department_id": self.department.id,
+            "adjustment_type": "account",
+            "source_account_id": travel.id,
+            "source_date_from": today.replace(day=1),
+            "target_account_id": self.expense_account.id,
+            "target_date_from": today.replace(month=1, day=1, year=today.year),
+            "target_date_to": today.replace(month=12, day=31, year=today.year),
+            "amount": 1000.0,
+            "reason": "Same period only",
+        })
+        self.assertEqual(adjustment.target_date_from, adjustment.source_date_from)
+        self.assertEqual(adjustment.target_date_to, adjustment.source_date_to)
+        self.assertEqual(adjustment.source_date_from.day, 1)
+        self.assertEqual(adjustment.source_date_to.day, calendar.monthrange(today.year, today.month)[1])
+
+    def test_additional_limit_is_stored_on_first_of_month(self):
+        limit = self.env["dana.additional.limit"].with_user(self.user_division_head).create({
+            "requester_id": self.user_division_head.id,
+            "department_id": self.dept_small.id,
+            "expense_account_id": self.expense_account.id,
+            "amount": 100000.0,
+            "date": fields.Date.context_today(self.env.user).replace(day=17),
+            "reason": "Month picker",
+        })
+        self.assertEqual(limit.date.day, 1)

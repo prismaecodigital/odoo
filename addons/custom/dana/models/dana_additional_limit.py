@@ -89,9 +89,16 @@ class DanaAdditionalLimit(models.Model):
             if limit.amount <= 0:
                 raise ValidationError(_("The additional limit must be greater than zero."))
 
+    @staticmethod
+    def _month_start(day):
+        """The limit applies to a whole month: it is stored on the 1st of that month."""
+        return fields.Date.to_date(day).replace(day=1)
+
     def write(self, vals):
         if "requester_id" in vals and not self.env.su:
             raise UserError(_("The requester of an additional limit cannot be changed."))
+        if vals.get("date"):
+            vals = dict(vals, date=self._month_start(vals["date"]))
         return super().write(vals)
 
     @api.model_create_multi
@@ -99,6 +106,8 @@ class DanaAdditionalLimit(models.Model):
         if not self.env.su:
             self.env["dana.request"]._check_leader_or_up()
         for vals in vals_list:
+            if vals.get("date"):
+                vals["date"] = self._month_start(vals["date"])
             if not self.env.su and vals.get("requester_id", self.env.uid) != self.env.uid:
                 raise UserError(_("You can only create an additional limit for yourself."))
             if vals.get("name", "/") == "/":

@@ -1,3 +1,5 @@
+import calendar
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
@@ -45,10 +47,22 @@ class DanaBudgetAdjustment(models.Model):
                                         check_company=True, tracking=True)
     source_date_from = fields.Date(string="From Period Start", required=True)
     source_date_to = fields.Date(string="From Period End", required=True)
-    target_account_id = fields.Many2one("account.account", string="To Account", required=True,
+    adjustment_type = fields.Selection(
+        [
+            ("account", "Account to account (same period)"),
+            ("period", "Period to period (same account)"),
+        ],
+        string="Adjustment Type",
+        default="account",
+        required=True,
+        tracking=True,
+        help="Account to account moves budget between two expense accounts in one period. "
+             "Period to period moves budget between two periods of one expense account.",
+    )
+    target_account_id = fields.Many2one("account.account", string="To Account",
                                         check_company=True, tracking=True)
-    target_date_from = fields.Date(string="To Period Start", required=True)
-    target_date_to = fields.Date(string="To Period End", required=True)
+    target_date_from = fields.Date(string="To Period Start")
+    target_date_to = fields.Date(string="To Period End")
     amount = fields.Monetary(required=True, currency_field="currency_id", tracking=True)
     reason = fields.Text(required=True)
 
@@ -93,7 +107,7 @@ class DanaBudgetAdjustment(models.Model):
         for adjustment in self:
             allowed = Request._dana_department_account_ids(adjustment.department_id)
             for account in (adjustment.source_account_id, adjustment.target_account_id):
-                if account not in allowed:
+                if account and account not in allowed:
                     raise ValidationError(
                         _("%s is not budgeted for %s.", account.display_name,
                           adjustment.department_id.name))
@@ -106,18 +120,31 @@ class DanaBudgetAdjustment(models.Model):
                 raise ValidationError(
                     _("You can only adjust budgets of the departments you have access to."))
 
-    @api.constrains("source_account_id", "source_date_from", "source_date_to",
+    @api.constrains("adjustment_type", "source_account_id", "source_date_from", "source_date_to",
                     "target_account_id", "target_date_from", "target_date_to")
     def _check_moves(self):
         for adjustment in self:
-            if adjustment.source_date_from > adjustment.source_date_to \
-                    or adjustment.target_date_from > adjustment.target_date_to:
-                raise ValidationError(_("A period must end after it starts."))
-            if (adjustment.source_account_id == adjustment.target_account_id
-                    and adjustment.source_date_from == adjustment.target_date_from
-                    and adjustment.source_date_to == adjustment.target_date_to):
-                raise ValidationError(
-                    _("Move the budget to another account or another period."))
+            if adjustment.source_date_from > adjustment.source_date_to:
+                raise ValidationError(_("The From period must end after it starts."))
+            if adjustment.adjustment_type == "account":
+                if not adjustment.target_account_id:
+                    raise ValidationError(_("Choose the account to move the budget to."))
+                if adjustment.target_account_id == adjustment.source_account_id:
+                    raise ValidationError(_("Choose two different accounts."))
+                if (adjustment.target_date_from, adjustment.target_date_to) != (
+                        adjustment.source_date_from, adjustment.source_date_to):
+                    raise ValidationError(
+                        _("An account adjustment stays in one period: use the same period on both sides."))
+            else:
+                if not adjustment.target_date_from or not adjustment.target_date_to:
+                    raise ValidationError(_("Choose the period to move the budget to."))
+                if adjustment.target_date_from > adjustment.target_date_to:
+                    raise ValidationError(_("The To period must end after it starts."))
+                if adjustment.target_account_id and adjustment.target_account_id != adjustment.source_account_id:
+                    raise ValidationError(_("A period adjustment stays on one account."))
+                if (adjustment.target_date_from, adjustment.target_date_to) == (
+                        adjustment.source_date_from, adjustment.source_date_to):
+                    raise ValidationError(_("Choose two different periods."))
 
     @api.constrains("amount")
     def _check_amount(self):
@@ -130,6 +157,7 @@ class DanaBudgetAdjustment(models.Model):
         if not self.env.su:
             self.env["dana.request"]._check_leader_or_up()
         for vals in vals_list:
+            self._fill_adjustment_vals(vals)
             if not self.env.su and vals.get("requester_id", self.env.uid) != self.env.uid:
                 raise UserError(_("You can only create a budget adjustment for yourself."))
             if vals.get("name", "/") == "/":
@@ -175,9 +203,51 @@ class DanaBudgetAdjustment(models.Model):
             self, self.env.ref(ADJUSTMENT_FLOW_XMLIDS[status]))
         self.message_post(body=_("Waiting for approval."))
 
+    @staticmethod
+    def _snap_to_month(day):
+        """A period is a whole month: the start and the end of the month of the picked day."""
+        day = fields.Date.to_date(day)
+        return day.replace(day=1), day.replace(day=calendar.monthrange(day.year, day.month)[1])
+
+    @api.model
+    def _fill_adjustment_vals(self, vals):
+        """Keep the sides consistent with the route: an account move shares one period, and a
+        period move stays on one account. Periods are snapped to whole months."""
+        if vals.get("source_date_from"):
+            start, end = self._snap_to_month(vals["source_date_from"])
+            vals["source_date_from"], vals["source_date_to"] = start, end
+        if vals.get("adjustment_type", "account") == "account":
+            vals["target_date_from"] = vals.get("source_date_from")
+            vals["target_date_to"] = vals.get("source_date_to")
+        else:
+            vals.setdefault("target_account_id", vals.get("source_account_id"))
+            if vals.get("target_date_from"):
+                start, end = self._snap_to_month(vals["target_date_from"])
+                vals["target_date_from"], vals["target_date_to"] = start, end
+
     def write(self, vals):
         if "requester_id" in vals and not self.env.su:
             raise UserError(_("The requester of a budget adjustment cannot be changed."))
+        if any(key in vals for key in ("source_date_from", "target_date_from", "adjustment_type")):
+            for adjustment in self:
+                merged = {
+                    "adjustment_type": adjustment.adjustment_type,
+                    "source_account_id": adjustment.source_account_id.id,
+                    "target_account_id": adjustment.target_account_id.id,
+                    "source_date_from": adjustment.source_date_from,
+                    "target_date_from": adjustment.target_date_from,
+                }
+                merged.update(vals)
+                self._fill_adjustment_vals(merged)
+                update = dict(vals)
+                update.update({
+                    key: merged[key]
+                    for key in ("source_date_from", "source_date_to", "target_date_from",
+                                "target_date_to", "target_account_id")
+                    if key in merged
+                })
+                super(DanaBudgetAdjustment, adjustment).write(update)
+            return True
         return super().write(vals)
 
     def action_submit(self):

@@ -107,6 +107,8 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A64 | Department head processes realization | The department head of the request can add, change and remove its items; another department head cannot | `test_department_head_can_process_realization_items_on_behalf` |
 | QA-A65 | Currency format in messages | Budget and realization messages show amounts as Rp 1.002.000.000 | `test_money_in_messages_uses_currency_format` |
 | QA-A66 | Over budget on several accounts | One message lists every over-budget account with the amount over | `test_every_over_budget_account_is_listed` |
+| QA-A67 | Budget adjustment routes | Account to account (same period) or period to period (same account); mixing is refused | `test_period_adjustment_moves_between_periods_of_one_account`, `test_adjustment_routes_cannot_be_mixed` |
+| QA-A68 | Adjustment form by type | Period shows account, period from and period to; Account shows account from, account to and one period; periods are whole months | `test_account_move_shares_one_period` |
 
 ### QA run record
 
@@ -148,6 +150,12 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-14 | 20.0.1.32.0 (amounts in budget and realization messages use currency format) | pass: 71 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
 | 2026-12-14 | 20.0.1.33.0 (whole amounts shown without decimals, e.g. Rp 1.002.000.000) | pass: 71 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
 | 2026-12-14 | 20.0.1.34.0 (over-budget message lists every over-budget account with the amount over) | pass: 72 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.35.0 (budget adjustment: account to account or period to period, chosen by type, not mixed; approval section removed from the adjustment form) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.36.0 (adjustment form: type toggle shows only the fields of that route; periods snap to whole months) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.37.0 (period fields are month pickers; day stored as the 1st) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded; picker not checked in the browser |
+| 2026-12-14 | 20.0.1.38.0 (adjustment reason field shows its label again) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.39.0 (additional limit: month picker stored on the 1st; reason label shown; approval section removed from the form) | pass: 75 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-15 | 20.0.1.41.0 (explicit search views for adjustments and limits; department search-box restriction attempted and reverted: the search lookup does not pass the field context in Odoo 20) | pass: 75 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded; search-box lookup still lists all departments (left as is by decision) |
 
 ## Entry template
 
