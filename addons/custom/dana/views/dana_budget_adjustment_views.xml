@@ -10,11 +10,27 @@
                 <field name="requester_id"/>
                 <field name="division_id"/>
                 <field name="department_id"/>
+                <field name="adjustment_type"/>
                 <field name="source_account_id"/>
                 <field name="target_account_id"/>
                 <field name="amount"/>
                 <field name="status" widget="badge"/>
             </list>
+        </field>
+    </record>
+
+    <record id="view_dana_budget_adjustment_search" model="ir.ui.view">
+        <field name="name">dana.budget.adjustment.search</field>
+        <field name="model">dana.budget.adjustment</field>
+        <field name="arch" type="xml">
+            <search string="Budget Adjustments">
+                <field name="name"/>
+                <field name="requester_id"/>
+                <field name="department_id"/>
+                <field name="division_id"/>
+                <field name="source_account_id"/>
+                <field name="target_account_id"/>
+            </search>
         </field>
     </record>
 
@@ -41,6 +57,7 @@
                     <field name="allowed_account_ids" invisible="1"/>
                     <group>
                         <group>
+                            <field name="adjustment_type" widget="radio"/>
                             <field name="requester_id" readonly="1" options="{'no_open': True}"/>
                             <field name="department_id" options="{'no_open': True}"
                                    domain="[('id', 'in', allowed_department_ids)]"/>
@@ -52,25 +69,29 @@
                         </group>
                     </group>
                     <group>
-                        <group string="From">
-                            <field name="source_account_id"
+                        <group>
+                            <field name="source_account_id" string="Account From"
                                    domain="[('id', 'in', allowed_account_ids)]"/>
-                            <field name="source_date_from"/>
-                            <field name="source_date_to"/>
-                        </group>
-                        <group string="To">
-                            <field name="target_account_id"
+                            <field name="target_account_id" string="Account To"
+                                   invisible="adjustment_type == 'period'"
+                                   required="adjustment_type == 'account'"
                                    domain="[('id', 'in', allowed_account_ids)]"/>
-                            <field name="target_date_from"/>
-                            <field name="target_date_to"/>
+                            <field name="source_date_from" string="Period"
+                                   invisible="adjustment_type == 'period'" required="1"
+                                   options="{'min_precision': 'months', 'max_precision': 'months'}"/>
+                            <field name="source_date_from" string="Period From"
+                                   invisible="adjustment_type == 'account'" required="1"
+                                   options="{'min_precision': 'months', 'max_precision': 'months'}"/>
+                            <field name="target_date_from" string="Period To"
+                                   invisible="adjustment_type == 'account'"
+                                   required="adjustment_type == 'period'"
+                                   options="{'min_precision': 'months', 'max_precision': 'months'}"/>
                         </group>
+                        <field name="source_date_to" invisible="1"/>
+                        <field name="target_date_to" invisible="1"/>
                     </group>
-                    <field name="reason"/>
-                    <group string="Approval">
-                        <field name="approver_division_head_id" options="{'no_open': True}"/>
-                        <field name="director_approver_id" options="{'no_open': True}"/>
-                        <field name="approver_user_ids" widget="many2many_tags" readonly="1"
-                               options="{'no_open': True}"/>
+                    <group>
+                        <field name="reason" string="Reason"/>
                     </group>
                 </sheet>
                 <chatter/>
@@ -98,6 +119,19 @@
                 <field name="amount"/>
                 <field name="status" widget="badge"/>
             </list>
+        </field>
+    </record>
+
+    <record id="view_dana_additional_limit_search" model="ir.ui.view">
+        <field name="name">dana.additional.limit.search</field>
+        <field name="model">dana.additional.limit</field>
+        <field name="arch" type="xml">
+            <search string="Additional Limits">
+                <field name="name"/>
+                <field name="requester_id"/>
+                <field name="department_id"/>
+                <field name="expense_account_id"/>
+            </search>
         </field>
     </record>
 
@@ -133,14 +167,12 @@
                         <group>
                             <field name="amount"/>
                             <field name="currency_id" invisible="1"/>
-                            <field name="date"/>
+                            <field name="date" string="Month"
+                                   options="{'min_precision': 'months', 'max_precision': 'months'}"/>
                         </group>
                     </group>
-                    <field name="reason"/>
-                    <group string="Approval">
-                        <field name="director_approver_id" options="{'no_open': True}"/>
-                        <field name="approver_user_ids" widget="many2many_tags" readonly="1"
-                               options="{'no_open': True}"/>
+                    <group>
+                        <field name="reason" string="Reason"/>
                     </group>
                 </sheet>
                 <chatter/>
