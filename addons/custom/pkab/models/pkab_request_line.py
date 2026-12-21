@@ -1,0 +1,55 @@
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
+
+
+class PkabRequestLine(models.Model):
+    _name = "pkab.request.line"
+    _description = "PKAB Request Line"
+    _order = "sequence, id"
+
+    sequence = fields.Integer(default=10)
+    request_id = fields.Many2one("pkab.request", required=True, index=True, ondelete="cascade")
+    company_id = fields.Many2one(related="request_id.company_id", store=True)
+    state = fields.Selection(related="request_id.stage", store=False)
+    name = fields.Char(string="Item", required=True)
+    specifications = fields.Text(string="Specifications")
+    brand = fields.Char(string="Brand")
+    product_qty = fields.Float(string="Quantity", digits="Product Unit", required=True, default=1.0)
+    uom_id = fields.Many2one("uom.uom", string="Unit", required=True)
+    date_required = fields.Date(string="Required Date")
+    product_id = fields.Many2one(
+        "product.product", string="Product",
+        help="Empty for free-text items. Purchasing may pick a stock product before the RFQ.")
+    purchase_line_ids = fields.One2many("purchase.order.line", "pkab_line_id", string="RFQ Lines")
+    qty_received = fields.Float(
+        string="Received", digits="Product Unit", compute="_compute_qty_received", store=True, compute_sudo=True)
+
+    @api.depends("purchase_line_ids.qty_received", "purchase_line_ids.product_qty")
+    def _compute_qty_received(self):
+        for line in self:
+            line.qty_received = sum(line.purchase_line_ids.mapped("qty_received"))
+
+    @api.constrains("product_qty")
+    def _check_product_qty(self):
+        for line in self:
+            if line.product_qty <= 0:
+                raise UserError(_("The quantity of '%s' must be positive.", line.name))
+
+    def _check_editable(self):
+        for line in self:
+            if line.request_id.stage not in ("draft", "leader", "fpbd", "funding"):
+                raise UserError(_("The items of %s can no longer be changed.", line.request_id.display_name))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines._check_editable()
+        return lines
+
+    def write(self, vals):
+        self._check_editable()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_editable()
+        return super().unlink()

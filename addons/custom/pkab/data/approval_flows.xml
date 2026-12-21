@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Department head approval of a PKAB request. The approver is a field of the request
+         (approver_leader_id), the flow never matches records by itself. -->
+    <record id="approval_flow_leader" model="approval.rule">
+        <field name="name">PKAB: Department Head approval</field>
+        <field name="model_id" ref="model_pkab_request"/>
+        <field name="domain">[('id', '=', False)]</field>
+        <field name="run_on_approval" eval="False"/>
+    </record>
+    <record id="approval_step_leader" model="approval.step">
+        <field name="flow_id" ref="approval_flow_leader"/>
+        <field name="name">Department Head</field>
+        <field name="approver_type">field</field>
+        <field name="field_path">approver_leader_id</field>
+    </record>
+
+</odoo>
