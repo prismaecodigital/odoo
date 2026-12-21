@@ -1,3 +1,5 @@
+import calendar
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
@@ -17,7 +19,7 @@ ADJUSTMENT_FLOW_XMLIDS = {
 
 
 class DanaBudgetAdjustment(models.Model):
-    """Moves planned budget from one department to another inside one division, for one expense
+    """Moves planned budget inside one department: from one expense account and period to another
     account and period. Approved adjustments change the budget the submit check uses."""
 
     _name = "dana.budget.adjustment"
@@ -31,18 +33,37 @@ class DanaBudgetAdjustment(models.Model):
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
     currency_id = fields.Many2one(related="company_id.currency_id", readonly=True)
     requester_id = fields.Many2one("res.users", required=True, default=lambda self: self.env.user,
-                                   tracking=True)
-    source_department_id = fields.Many2one("hr.department", string="From Department", required=True,
-                                           tracking=True)
-    target_department_id = fields.Many2one("hr.department", string="To Department", required=True,
-                                           tracking=True)
+                                   tracking=True, readonly=True)
+    department_id = fields.Many2one("hr.department", string="Department", required=True, tracking=True)
+    allowed_department_ids = fields.Many2many(
+        "hr.department", compute="_compute_allowed_department_ids",
+        help="Departments the current user may pick.")
+    allowed_account_ids = fields.Many2many(
+        "account.account", compute="_compute_allowed_account_ids",
+        help="Expense accounts budgeted for the department.")
     division_id = fields.Many2one("hr.department", string="Division", compute="_compute_approvers",
                                   store=True, readonly=True, index=True)
-    expense_account_id = fields.Many2one("account.account", string="Expense Account", required=True,
-                                         check_company=True)
+    source_account_id = fields.Many2one("account.account", string="From Account", required=True,
+                                        check_company=True, tracking=True)
+    source_date_from = fields.Date(string="From Period Start", required=True)
+    source_date_to = fields.Date(string="From Period End", required=True)
+    adjustment_type = fields.Selection(
+        [
+            ("account", "Account to account (same period)"),
+            ("period", "Period to period (same account)"),
+        ],
+        string="Adjustment Type",
+        default="account",
+        required=True,
+        tracking=True,
+        help="Account to account moves budget between two expense accounts in one period. "
+             "Period to period moves budget between two periods of one expense account.",
+    )
+    target_account_id = fields.Many2one("account.account", string="To Account",
+                                        check_company=True, tracking=True)
+    target_date_from = fields.Date(string="To Period Start")
+    target_date_to = fields.Date(string="To Period End")
     amount = fields.Monetary(required=True, currency_field="currency_id", tracking=True)
-    date_from = fields.Date(string="Period From", required=True)
-    date_to = fields.Date(string="Period To", required=True)
     reason = fields.Text(required=True)
 
     approver_division_head_id = fields.Many2one(
@@ -54,44 +75,91 @@ class DanaBudgetAdjustment(models.Model):
     director_user_id = fields.Many2one("res.users", readonly=True, copy=False, tracking=True)
     director_approval_date = fields.Datetime(readonly=True, copy=False)
 
-    @api.depends("source_department_id", "company_id")
+    def _compute_allowed_department_ids(self):
+        accessible = self.env["hr.department"]._dana_accessible_departments()
+        for adjustment in self:
+            adjustment.allowed_department_ids = accessible
+
+    @api.depends("department_id")
+    def _compute_allowed_account_ids(self):
+        Request = self.env["dana.request"]
+        for adjustment in self:
+            adjustment.allowed_account_ids = Request._dana_department_account_ids(adjustment.department_id)
+
+    @api.depends("department_id", "company_id")
     def _compute_approvers(self):
         Request = self.env["dana.request"].sudo()
         for adjustment in self:
-            if not adjustment.source_department_id:
+            if not adjustment.department_id:
                 adjustment.division_id = adjustment.approver_division_head_id = False
                 adjustment.director_approver_id = False
                 continue
-            _leader, division, head = Request._resolve_approvers(adjustment.source_department_id)
+            _leader, division, head = Request._resolve_approvers(adjustment.department_id)
             adjustment.division_id = division
             adjustment.approver_division_head_id = head
             adjustment.director_approver_id = Request.new(
                 {"company_id": adjustment.company_id.id}
             )._get_director_user()
 
-    @api.constrains("source_department_id", "target_department_id", "division_id")
-    def _check_same_division(self):
+    @api.constrains("department_id", "source_account_id", "target_account_id")
+    def _check_accounts(self):
+        Request = self.env["dana.request"]
         for adjustment in self:
-            if adjustment.source_department_id == adjustment.target_department_id:
-                raise ValidationError(_("The source and target departments must be different."))
-            target_division = self.env["dana.request"].sudo()._resolve_approvers(
-                adjustment.target_department_id)[1]
-            if target_division != adjustment.division_id:
-                raise ValidationError(
-                    _("A budget adjustment stays inside one division: %s and %s are in different divisions.",
-                      adjustment.source_department_id.name, adjustment.target_department_id.name))
+            allowed = Request._dana_department_account_ids(adjustment.department_id)
+            for account in (adjustment.source_account_id, adjustment.target_account_id):
+                if account and account not in allowed:
+                    raise ValidationError(
+                        _("%s is not budgeted for %s.", account.display_name,
+                          adjustment.department_id.name))
 
-    @api.constrains("amount", "date_from", "date_to")
-    def _check_amount_and_period(self):
+    @api.constrains("department_id")
+    def _check_department_access(self):
+        accessible = self.env["hr.department"]._dana_accessible_departments()
+        for adjustment in self:
+            if adjustment.department_id not in accessible:
+                raise ValidationError(
+                    _("You can only adjust budgets of the departments you have access to."))
+
+    @api.constrains("adjustment_type", "source_account_id", "source_date_from", "source_date_to",
+                    "target_account_id", "target_date_from", "target_date_to")
+    def _check_moves(self):
+        for adjustment in self:
+            if adjustment.source_date_from > adjustment.source_date_to:
+                raise ValidationError(_("The From period must end after it starts."))
+            if adjustment.adjustment_type == "account":
+                if not adjustment.target_account_id:
+                    raise ValidationError(_("Choose the account to move the budget to."))
+                if adjustment.target_account_id == adjustment.source_account_id:
+                    raise ValidationError(_("Choose two different accounts."))
+                if (adjustment.target_date_from, adjustment.target_date_to) != (
+                        adjustment.source_date_from, adjustment.source_date_to):
+                    raise ValidationError(
+                        _("An account adjustment stays in one period: use the same period on both sides."))
+            else:
+                if not adjustment.target_date_from or not adjustment.target_date_to:
+                    raise ValidationError(_("Choose the period to move the budget to."))
+                if adjustment.target_date_from > adjustment.target_date_to:
+                    raise ValidationError(_("The To period must end after it starts."))
+                if adjustment.target_account_id and adjustment.target_account_id != adjustment.source_account_id:
+                    raise ValidationError(_("A period adjustment stays on one account."))
+                if (adjustment.target_date_from, adjustment.target_date_to) == (
+                        adjustment.source_date_from, adjustment.source_date_to):
+                    raise ValidationError(_("Choose two different periods."))
+
+    @api.constrains("amount")
+    def _check_amount(self):
         for adjustment in self:
             if adjustment.amount <= 0:
                 raise ValidationError(_("The adjustment amount must be greater than zero."))
-            if adjustment.date_from > adjustment.date_to:
-                raise ValidationError(_("The period must end after it starts."))
 
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.su:
+            self.env["dana.request"]._check_leader_or_up()
         for vals in vals_list:
+            self._fill_adjustment_vals(vals)
+            if not self.env.su and vals.get("requester_id", self.env.uid) != self.env.uid:
+                raise UserError(_("You can only create a budget adjustment for yourself."))
             if vals.get("name", "/") == "/":
                 vals["name"] = self.env["ir.sequence"].next_by_code("dana.budget.adjustment") or "/"
         return super().create(vals_list)
@@ -135,12 +203,58 @@ class DanaBudgetAdjustment(models.Model):
             self, self.env.ref(ADJUSTMENT_FLOW_XMLIDS[status]))
         self.message_post(body=_("Waiting for approval."))
 
+    @staticmethod
+    def _snap_to_month(day):
+        """A period is a whole month: the start and the end of the month of the picked day."""
+        day = fields.Date.to_date(day)
+        return day.replace(day=1), day.replace(day=calendar.monthrange(day.year, day.month)[1])
+
+    @api.model
+    def _fill_adjustment_vals(self, vals):
+        """Keep the sides consistent with the route: an account move shares one period, and a
+        period move stays on one account. Periods are snapped to whole months."""
+        if vals.get("source_date_from"):
+            start, end = self._snap_to_month(vals["source_date_from"])
+            vals["source_date_from"], vals["source_date_to"] = start, end
+        if vals.get("adjustment_type", "account") == "account":
+            vals["target_date_from"] = vals.get("source_date_from")
+            vals["target_date_to"] = vals.get("source_date_to")
+        else:
+            vals.setdefault("target_account_id", vals.get("source_account_id"))
+            if vals.get("target_date_from"):
+                start, end = self._snap_to_month(vals["target_date_from"])
+                vals["target_date_from"], vals["target_date_to"] = start, end
+
+    def write(self, vals):
+        if "requester_id" in vals and not self.env.su:
+            raise UserError(_("The requester of a budget adjustment cannot be changed."))
+        if any(key in vals for key in ("source_date_from", "target_date_from", "adjustment_type")):
+            for adjustment in self:
+                merged = {
+                    "adjustment_type": adjustment.adjustment_type,
+                    "source_account_id": adjustment.source_account_id.id,
+                    "target_account_id": adjustment.target_account_id.id,
+                    "source_date_from": adjustment.source_date_from,
+                    "target_date_from": adjustment.target_date_from,
+                }
+                merged.update(vals)
+                self._fill_adjustment_vals(merged)
+                update = dict(vals)
+                update.update({
+                    key: merged[key]
+                    for key in ("source_date_from", "source_date_to", "target_date_from",
+                                "target_date_to", "target_account_id")
+                    if key in merged
+                })
+                super(DanaBudgetAdjustment, adjustment).write(update)
+            return True
+        return super().write(vals)
+
     def action_submit(self):
         self.ensure_one()
         if self.status != "draft":
             raise UserError(_("Only a draft can be submitted."))
-        if not self.env.user.has_group("dana.group_dana_user"):
-            raise UserError(_("You are not allowed to submit a budget adjustment."))
+        self.env["dana.request"]._check_leader_or_up()
         self._advance()
 
     def action_cancel(self):

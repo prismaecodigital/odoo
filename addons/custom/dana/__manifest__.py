@@ -1,6 +1,6 @@
 {
     "name": "Dana - Cash Outflow Approval",
-    "version": "20.0.1.18.0",
+    "version": "20.0.1.41.0",
     "category": "Accounting/Accounting",
     "summary": "Multi-stage cash advance request, approval, disbursement and settlement",
     "author": "Internal",
@@ -18,6 +18,7 @@
         "data/ir_sequence_data.xml",
         "data/approval_flows.xml",
         "views/dana_request_views.xml",
+        "views/dana_process_wizard_views.xml",
         "views/res_company_views.xml",
         "views/hr_department_views.xml",
         "views/dana_budget_adjustment_views.xml",

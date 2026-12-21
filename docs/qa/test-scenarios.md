@@ -85,6 +85,30 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A42 | Requester creates or changes a request for another user | Blocked | `test_requester_cannot_create_or_change_for_another_user` |
 | QA-A43 | Request date before today | Blocked; today and future dates accepted | `test_request_date_cannot_be_before_today` |
 | QA-A44 | Non-finance user sets the processed date | Blocked; finance can set it | `test_only_finance_sets_processed_date` |
+| QA-A45 | Item COA picker for a department | Only COAs budgeted for the department on the budget date are offered; a department without a budget offers none | `test_item_coas_follow_department_budget` |
+| QA-A46 | Requester (not Accounting) creates and submits a request | Works without journal access (the default journal is looked up with elevated rights) | `test_requester_can_create_and_submit_without_journal_access` |
+| QA-A47 | Approval buttons and links on the request form | Only Refuse (for the current approver) remains; requester, department and approver do not open their records | `test_form_has_no_reject_button_and_no_links_on_people` |
+| QA-A48 | Finance processes without a processed date | Blocked | `test_process_needs_finance_process_date` |
+| QA-A49 | Finance processes without realization | Payment posted (balanced), request done, realized equals requested | `test_process_without_realization_marks_done` |
+| QA-A50 | Finance processes with realization | Cash advance paid; request waits for realization | `test_process_with_realization_opens_realization` |
+| QA-A51 | Submit Realization permission | Only the requester or their department head can submit; the button is hidden from others | `test_only_requester_or_leader_can_submit_realization`, `test_submit_realization_button_hidden_from_finance` |
+| QA-A52 | Cancel button on the request form | Removed; Reject covers it | `test_form_has_no_cancel_button` |
+| QA-A53 | Request list default filter | Opens on Active; done and rejected are hidden | `test_request_list_opens_on_active_filter` |
+| QA-A54 | Adjustments and limits: role | Only department heads and above can create or submit | `test_requester_must_be_leader_and_self` |
+| QA-A55 | Budget adjustment: COA-to-COA | Moves budget between accounts and periods of one department; a move to the same account and period is refused; accounts must be budgeted for the department | `test_adjustment_needs_another_account_or_period`, `test_adjustment_only_uses_budgeted_accounts`, `test_approved_adjustment_frees_budget` |
+| QA-A56 | Department choice | A department head sees only their own and the departments they head; the Director and finance see all | `test_department_choice_limited_to_own_departments`, `test_adjustment_department_must_be_accessible` |
+| QA-A57 | Finance view-only on adjustments and limits | Finance manager and staff can read, cannot create; plain users cannot see them | `test_finance_views_adjustments_and_limits_but_cannot_create`, `test_plain_user_cannot_see_adjustments_or_limits` |
+| QA-A58 | Difference during realization | Shows requested minus realized while the requester realizes (RSL/2612/004: 150,000 requested, 200,000 spent, difference -50,000) | `test_difference_shows_while_requester_realizes` |
+| QA-A59 | Realized amount entry | The requester can enter realized amounts in the item list during realization; other item fields stay locked | `test_requester_can_edit_realized_amount_in_form` |
+| QA-A60 | Realized above requested | Allowed when the realized spend fits the account budget (RSL/2612/004: 150,000 requested, 170,000 realized on Phone & Internet) | `test_realized_above_requested_is_allowed_within_budget` |
+| QA-A61 | Refused realization | Refusal by the realization approver returns the request to the requester with amounts kept; refusal in earlier stages still rejects | `test_refused_realization_goes_back_to_requester`, `test_refusal_by_approver_rejects_request` |
+| QA-A62 | Realization items | Requester changes item name and account, adds and removes items; the requested amount stays fixed; at least one item remains | `test_realization_items_can_be_changed_added_and_removed` |
+| QA-A63 | Zero realization | Realization submitted at zero needs no receipt | `test_zero_realization_can_be_submitted_without_receipt` |
+| QA-A64 | Department head processes realization | The department head of the request can add, change and remove its items; another department head cannot | `test_department_head_can_process_realization_items_on_behalf` |
+| QA-A65 | Currency format in messages | Budget and realization messages show amounts as Rp 1.002.000.000 | `test_money_in_messages_uses_currency_format` |
+| QA-A66 | Over budget on several accounts | One message lists every over-budget account with the amount over | `test_every_over_budget_account_is_listed` |
+| QA-A67 | Budget adjustment routes | Account to account (same period) or period to period (same account); mixing is refused | `test_period_adjustment_moves_between_periods_of_one_account`, `test_adjustment_routes_cannot_be_mixed` |
+| QA-A68 | Adjustment form by type | Period shows account, period from and period to; Account shows account from, account to and one period; periods are whole months | `test_account_move_shares_one_period` |
 
 ### QA run record
 
@@ -107,6 +131,31 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-14 | 20.0.1.16.0 (request numbers per division; real org seed) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0; seed run on RUKUN |
 | 2026-12-14 | 20.0.1.17.0 (budget per COA; seed budgets 5 COAs per department) | pass: 44 tests, 0 failed, 0 error(s) | pass: exit 0; seed rerun on RUKUN |
 | 2026-12-14 | 20.0.1.18.0 (request form rules: requester locked, date not in the past, processed date for finance, hidden heads and director, no bank group) | pass: 47 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-14 | 20.0.1.19.0 (item COAs limited to the department budget) | pass: 48 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-14 | 20.0.1.20.0 (classification removed; requester can create without journal access) | pass: 49 tests, 0 failed, 0 error(s) | pass: exit 0; noval create and submit checked on RUKUN |
+| 2026-12-14 | 20.0.1.21.0 (Reject button removed; no links on requester, department, approver) | pass: 50 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-14 | 20.0.1.22.0 (finance process date; process popup with realization choice; payment without realization marks done) | pass: 53 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-14 | 20.0.1.23.0 (finance process date removed: processed date used; Submit Realization only for requester and department head) | pass: 56 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.23.0 (Cancel button removed; Reject covers it) | pass: 57 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.23.0 (request list opens on Active filter: done and rejected hidden) | pass: 58 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.23.0 (finance button renamed "Close Request") | pass: 58 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.24.0 (budget adjustments COA-to-COA within one department; adjustments and limits for department heads and up; requester fixed to self; departments and accounts limited to the user) | pass: 62 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.25.0 (finance manager and staff view-only on adjustments and limits; Companies menu for system only) | pass: 64 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.26.0 (difference shown while the requester realizes; stored values recomputed on RUKUN) | pass: 65 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded and difference recomputed |
+| 2026-12-14 | 20.0.1.27.0 (requester can enter realized amounts in the form; other item fields locked outside draft) | pass: 66 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.28.0 (realized spend may exceed the requested amount; budget is checked per account and period) | pass: 66 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.29.0 (refused realization goes back to the requester; refusal in earlier stages still rejects) | pass: 67 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.30.0 (realization: change item name and account, add and remove items, keep at least one; zero realization allowed without receipt) | pass: 69 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.31.0 (department head processes realization on behalf: items can be added, changed and removed on their requests) | pass: 70 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.32.0 (amounts in budget and realization messages use currency format) | pass: 71 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.33.0 (whole amounts shown without decimals, e.g. Rp 1.002.000.000) | pass: 71 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.34.0 (over-budget message lists every over-budget account with the amount over) | pass: 72 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.35.0 (budget adjustment: account to account or period to period, chosen by type, not mixed; approval section removed from the adjustment form) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.36.0 (adjustment form: type toggle shows only the fields of that route; periods snap to whole months) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.37.0 (period fields are month pickers; day stored as the 1st) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded; picker not checked in the browser |
+| 2026-12-14 | 20.0.1.38.0 (adjustment reason field shows its label again) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-14 | 20.0.1.39.0 (additional limit: month picker stored on the 1st; reason label shown; approval section removed from the form) | pass: 75 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
+| 2026-12-15 | 20.0.1.41.0 (explicit search views for adjustments and limits; department search-box restriction attempted and reverted: the search lookup does not pass the field context in Odoo 20) | pass: 75 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded; search-box lookup still lists all departments (left as is by decision) |
 | 2026-12-21 | Install core `purchase`, `stock` (auto: `purchase_stock`) and Odoo Mates `om_stock_barcode` (groundwork for PKAB, see `docs/PKAB_IMPLEMENTATION_PLAN.md`); no custom code changed | pass: `qa_purchase_stock` fresh `-i dana,purchase,stock,om_stock_barcode`, tags `/dana,/om_stock_barcode`: 75 tests, 0 failed, 0 error(s) (`om_stock_barcode` ships no tests) | pass: exit 0; installed on RUKUN, no ERROR/Traceback in install or service logs; backup `../odoo-backups/RUKUN_2026-12-21_before_purchase_stock.dump` |
 
 ## Entry template
