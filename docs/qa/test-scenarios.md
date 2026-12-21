@@ -107,6 +107,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-14 | 20.0.1.16.0 (request numbers per division; real org seed) | pass: 43 tests, 0 failed, 0 error(s) | pass: exit 0; seed run on RUKUN |
 | 2026-12-14 | 20.0.1.17.0 (budget per COA; seed budgets 5 COAs per department) | pass: 44 tests, 0 failed, 0 error(s) | pass: exit 0; seed rerun on RUKUN |
 | 2026-12-14 | 20.0.1.18.0 (request form rules: requester locked, date not in the past, processed date for finance, hidden heads and director, no bank group) | pass: 47 tests, 0 failed, 0 error(s) | pass: exit 0 |
+| 2026-12-21 | Install core `purchase`, `stock` (auto: `purchase_stock`) and Odoo Mates `om_stock_barcode` (groundwork for PKAB, see `docs/PKAB_IMPLEMENTATION_PLAN.md`); no custom code changed | pass: `qa_purchase_stock` fresh `-i dana,purchase,stock,om_stock_barcode`, tags `/dana,/om_stock_barcode`: 75 tests, 0 failed, 0 error(s) (`om_stock_barcode` ships no tests) | pass: exit 0; installed on RUKUN, no ERROR/Traceback in install or service logs; backup `../odoo-backups/RUKUN_2026-12-21_before_purchase_stock.dump` |
 
 ## Entry template
 
