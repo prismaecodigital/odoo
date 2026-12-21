@@ -156,6 +156,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-14 | 20.0.1.38.0 (adjustment reason field shows its label again) | pass: 74 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
 | 2026-12-14 | 20.0.1.39.0 (additional limit: month picker stored on the 1st; reason label shown; approval section removed from the form) | pass: 75 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded |
 | 2026-12-15 | 20.0.1.41.0 (explicit search views for adjustments and limits; department search-box restriction attempted and reverted: the search lookup does not pass the field context in Odoo 20) | pass: 75 tests, 0 failed, 0 error(s) | pass: exit 0; RUKUN upgraded; search-box lookup still lists all departments (left as is by decision) |
+| 2026-12-21 | Install core `purchase`, `stock` (auto: `purchase_stock`) and Odoo Mates `om_stock_barcode` (groundwork for PKAB, see `docs/PKAB_IMPLEMENTATION_PLAN.md`); no custom code changed | pass: `qa_purchase_stock` fresh `-i dana,purchase,stock,om_stock_barcode`, tags `/dana,/om_stock_barcode`: 75 tests, 0 failed, 0 error(s) (`om_stock_barcode` ships no tests) | pass: exit 0; installed on RUKUN, no ERROR/Traceback in install or service logs; backup `../odoo-backups/RUKUN_2026-12-21_before_purchase_stock.dump` |
 
 ## Entry template
 
