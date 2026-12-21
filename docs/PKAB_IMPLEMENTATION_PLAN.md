@@ -173,7 +173,7 @@ Other ready-built addons:
 | Leader approval | `om_approval` | **Use**, as `dana` does (gate `button_approved` / document-level flow) |
 | Units | core `uom` (installed) | **Use** |
 | Catalogue, categories | core `product` (installed) | **Use** — PKAB and Marketlist items become purchasable products |
-| Sites | core `stock` warehouses | **Use** — a site is a `stock.warehouse` (O13) |
+| Sites | core `stock` warehouse (one, general) | **Use** the warehouse for stock; sites are `pkab.site` tags (3.9, C4) |
 | Marketlist PDF | core QWeb | **Use** |
 | Budget on purchases | `om_account_budget_purchase` | Optional later (links with `dana` budgets) |
 | Excel exports | native export, `om_excel_reports` | Optional |
@@ -206,19 +206,19 @@ finer source steps; `state` stays OCA's so RFQ/receipt logic works unchanged):
 | — | `draft` | `draft` | requester edits |
 | `leader_acc` | `to_approve` | `leader` | `om_approval` → leader approves (`button_approved`) |
 | `purchasing_acc_1` (Pengajuan FPBD) | `approved` | `fpbd` | purchasing checks lines, sets products/vendors |
-| `purchasing_acc_2` (Menunggu Dana) | `approved` | `funding` | waiting for funds (optional link to `dana`, O8) |
-| `purchasing_acc_3` (Proses Pembelian) | `in_progress` | `buying` | "Create RFQ" → PO confirmed |
-| `user_acc` (Menunggu konfirmasi penerimaan) | `in_progress` | `receiving` | receipt (`stock.picking`) validated; requester confirms |
+| `purchasing_acc_2` (Menunggu Dana) | `approved` | `funding` | waiting for **money**: mandatory stage; purchasing informs the requester (activity + email) and cannot skip it; optional link to `dana` (O8) |
+| `purchasing_acc_3` (Proses Pembelian) | `in_progress` | `buying` | "Create RFQ" → PO confirmed; the PO takes the request's receiving picking type and analytic distribution |
+| `user_acc` (Menunggu konfirmasi penerimaan) | `in_progress` | `receiving` | waiting for **goods**, separate notice from `funding`; receipt (`stock.picking`) validated; requester confirms |
 | `selesai` | `done` | `done` | requester confirms, or auto-complete cron after 3 days |
 | `cancel` | `rejected` | `rejected` | reject wizard with reason |
 
-**Marketlist → `purchase.request` with `pkab_kind = 'marketlist'`:**
+**Marketlist → `purchase.request` with `request_type = 'marketlist'`:**
 
 | Source status | `state` | `pkab_stage` | Notes |
 | --- | --- | --- | --- |
 | `purchasing_ml_1` | `approved` | `ml_purchasing` | no leader stage (source has none); purchasing adjusts qty/UoM |
 | `purchasing_ml_2` | `in_progress` | `ml_sent` | RFQ/PO created and confirmed |
-| `user_acc` | `in_progress` | `ml_receiving` | store keeper validates the receipt: received qty/date = stock move done qty/date |
+| `user_acc` | `in_progress` | `ml_receiving` | receipt validated with `om_stock_barcode` (receiving QA); `done` when nothing is left to receive, a partial receipt stays here; received qty/date = stock move done qty/date |
 | `selesai` | `done` | `done` | closed |
 | `cancel` | `rejected` | `rejected` | |
 
@@ -228,10 +228,10 @@ finer source steps; `state` stays OCA's so RFQ/receipt logic works unchanged):
 | --- | --- |
 | BU | Division (`hr.department`, `pkab_code`) |
 | Dept | Child `hr.department` |
-| Site | `stock.warehouse` with `pkab_division_id`; request `picking_type_id` = the site's receipt type |
-| PKAB item (free text: name, brand, spec) | `purchase.request.line`: `name`, `specifications`, new `pkab_brand`; `product_id` empty until purchasing picks/creates a product (required by the RFQ wizard) |
-| Marketlist item + category | `product.product` (purchasable, consumable) in `product.category` "Marketlist / …" |
-| Satuan | `uom.uom` |
+| Site | `pkab.site` (new model: code, name, division, analytic account). The warehouse is one general `stock.warehouse`; the site is a tag on the request for cost of goods |
+| PKAB item (free text: name, brand, spec) | `purchase.request.line`: `name`, `specifications`, `pkab_brand`; `product_id` = one non-storable generic product (`PKAB non-stock item`) per UoM category, used only on the RFQ line; the free text is the line name |
+| Marketlist item + category | Stock product (`product.product`) from the stock product list; marketlist lines pick from it. PKAB does not create products |
+| Satuan | Core `uom.uom` and `uom.category` (shared with stock); free-text PKAB units are mapped to them |
 | Required date | `purchase.request.line.date_required` |
 | Received qty / date (marketlist) | from stock moves via OCA allocation (`qty_done`); manual override only for legacy imports |
 | Status history | `pkab.status.history` + chatter |
@@ -248,7 +248,7 @@ addons/custom/
 
 - `pkab` depends: `purchase_request`, `hr`, `om_approval` (pulls `purchase`, `stock`, `account`).
 - No dependency on `dana`; no change to `dana`.
-- Extension only: `_inherit = "purchase.request"` / `"purchase.request.line"` / `"stock.warehouse"`
+- Extension only: `_inherit = "purchase.request"` / `"purchase.request.line"` (plus new `pkab.site`)
   / `"hr.department"`; views by `xpath`. The OCA code is never edited.
 
 ### 3.5 Models (extensions)
@@ -257,9 +257,10 @@ addons/custom/
 
 | Field | Notes |
 | --- | --- |
-| `pkab_kind` | `pkab` / `marketlist` |
+| `request_type` | `item_request` (label "Items") / `marketlist` (label "Marketlist") |
 | `pkab_stage` | table in 3.3; tracked; drives buttons |
 | `department_id`, `division_id` (stored) | R1, R4 |
+| `pkab_site_id` (`pkab.site`), `analytic_distribution` | Cost of goods per site/division in accounting; copied to PO lines |
 | `approver_leader_id`, `approver_division_head_id` | R5 |
 | `pkab_reject_reason`, `pkab_event` (marketlist "event") | |
 | `pkab_history_ids` | R8 |
@@ -273,7 +274,7 @@ skip), `button_rejected` (reason wizard), `button_done` (confirmation by request
 
 **`purchase.request.line`**: `pkab_brand`; editable by purchasing until `buying`, tracked.
 
-**`stock.warehouse`**: `pkab_division_id`. **`hr.department`**: `pkab_code`, sequence fields,
+**`pkab.site`** (new): `code`, `name`, `division_id`, `analytic_account_id`, `active`. **`stock.warehouse`**: no change (one general warehouse). **`hr.department`**: `pkab_code`, sequence fields,
 approver recompute on manager/parent change. **`res.users`**: `pkab_notify_email`.
 
 **`pkab.status.history`**: `request_id`, `from_stage`, `to_stage`, `user_id`, `date`.
@@ -285,24 +286,24 @@ approver recompute on manager/parent change. **`res.users`**: `pkab_notify_email
 | `group_pkab_user` | `purchase_request.group_purchase_request_user` | User, Marketlist_User | create; read own |
 | `group_pkab_leader` | `group_pkab_user` | Dept Head | + requests where they are an approver; approve/refuse via `om_approval` |
 | `group_pkab_store_keeper` | `group_pkab_user`, `stock.group_stock_user` | Store_Keeper | marketlists of their division; validate receipts |
-| `group_pkab_purchasing` | `purchase_request.group_purchase_request_manager`, `purchase.group_purchase_user`, `stock.group_stock_user` | Purchasing | all requests past the leader stage; RFQs/POs; stage buttons |
+| `group_pkab_purchasing` | `purchase_request.group_purchase_request_manager`, `purchase.group_purchase_user`, `stock.group_stock_user` | Purchasing | all requests past the leader stage; RFQs/POs; stage buttons; informs the requester at `funding`, cannot skip it (checked in server methods) |
 | `group_pkab_manager` | `group_pkab_purchasing` | Admin | sites, codes, settings |
 
-Note: OCA's manager group shows Approve/Reject on every request; our view `xpath` hides them
+Note: core `purchase.group_purchase_manager` is **not** granted (it can approve POs on its own). OCA's manager group shows Approve/Reject on every request; our view `xpath` hides them
 for PKAB documents and the overridden methods check the approver (defect D2).
 
 ### 3.7 Views and menus
 
-PKAB menu with actions on `purchase.request` filtered by `pkab_kind`: My Requests, To Approve,
+PKAB menu with actions on `purchase.request` filtered by `request_type`: My Requests, To Approve,
 Purchasing (by stage), Done & Rejected; Marketlist: Orders, To Receive, Report wizard (QWeb
-PDF by division, site/warehouse, date range). Form: `xpath` adds department/division, stage
+PDF by division, site, date range). Form: `xpath` adds department/division, stage
 statusbar, brand, history tab. Indonesian labels via `i18n/id.po`.
 
 ### 3.8 Impact on `RUKUN`
 
 **Done 2026-12-21:** `purchase`, `stock`, `purchase_stock` and `om_stock_barcode` are installed
 on `RUKUN` (QA in `docs/qa/test-scenarios.md`; `dana` 75/75 green). One warehouse exists so far,
-for PT RUKUN Sahabat Senior only. When `purchase_request` arrives it only adds its own models.
+for PT RUKUN Sahabat Senior only. PT RUKUN Pendamping Senior is out of scope: all PKAB and marketlist records go to Sahabat. When `purchase_request` arrives it only adds its own models.
 
 What this install brought to `RUKUN`:
 
@@ -314,6 +315,24 @@ What this install brought to `RUKUN`:
 
 ---
 
+### 3.9 Conflicts with core `purchase` / `stock` (resolved 2026-12-21)
+
+| # | Conflict | Resolution |
+| --- | --- | --- |
+| C1 | Core two-step PO approval (`po_double_validation`, threshold 5,000) adds a money gate on top of PKAB | Company `one_step`; the PKAB `funding` stage is the only money approval |
+| C2 | A PO's receiving picking type defaults to the company's first incoming type | The PO takes the request's `picking_type_id` (the one general warehouse) |
+| C3 | A company without a warehouse cannot create a PO | Pendamping out of scope; all records in PT RUKUN Sahabat Senior |
+| C4 | Sites as warehouses (locations, routes, picking types each) | `pkab.site` tag + analytic account; one general warehouse |
+| C5 | A PO line needs a product; PKAB items are free text | Non-storable generic product per UoM category on the RFQ line, free text as its name; marketlist items are stock products |
+| C6 | A PO line's UoM must match its product's category | Core `uom` categories (shared with stock); free-text units mapped during import |
+| C7 | Barcode receipts call `picking.button_validate()` and bypass a request-button hook | PKAB updates hook into `stock.picking.button_validate`; marketlist `done` on a validated receipt |
+| C8 | Core `purchase.group_purchase_manager` can approve POs | Not granted to PKAB; server methods check the stage |
+| C9 | Two numbering schemes in one list | New codes only; legacy code kept in `legacy_code` |
+| C10 | OCA may recompute `state` from receipts | Verify against the 20.0 code after the merge; a PKAB receipt must not skip the requester's confirmation |
+| C11 | Core RFQ reminders and date activities | Turned off; the PKAB activities are the only ones |
+
+---
+
 ## 4. Data migration (`tools/import_pkab.py`)
 
 Load `backup_pkab.sql` into a throwaway MySQL container, export to CSV, run in `odoo shell`
@@ -321,15 +340,15 @@ Load `backup_pkab.sql` into a throwaway MySQL container, export to CSV, run in `
 
 1. BUs → divisions (`RSS` → Corporate / Senior Living per mapping, O1; others new, `pkab_code`).
 2. Depts → child departments; managers from the Dept Head role.
-3. Sites → `stock.warehouse` (short code from the site, `pkab_division_id`) (O13).
+3. Sites → `pkab.site` (code, name, division, analytic account).
 4. Users → `res.users` + `hr.employee` in the main department; groups from roles; passwords not
    migrated (bcrypt not accepted by Odoo).
 5. Units → `uom.uom`; split `"22 pcs"` quantities.
-6. Categories + 568 marketlist items → `product.category` + `product.product`.
-7. PKABs → `purchase.request` (`pkab_kind='pkab'`, legacy code as `name`, `state` + `pkab_stage`
+6. Categories + 568 marketlist items → stock `product.category` + `product.product` (stock module, not PKAB).
+7. PKABs → `purchase.request` (`request_type='item_request'`, new code `<pkab_code>/YYMM/NNN` as `name`, legacy code in `legacy_code`, `state` + `pkab_stage`
    from 3.3), lines without product (free text), history rows. Context:
    `pkab_import=True, mail_notrack=True, mail_create_nolog=True, tracking_disable=True`.
-8. Marketlists → `purchase.request` (`pkab_kind='marketlist'`), 159k lines in batches of 1,000.
+8. Marketlists → `purchase.request` (`request_type='marketlist'`), 159k lines in batches of 1,000.
    Historical received qty/date go to legacy fields on the line (no fake stock moves or POs).
 9. Open documents only: create `om_approval` requests for `to_approve` ones; RFQs are made by
    purchasing after go-live.
@@ -347,18 +366,19 @@ Load `backup_pkab.sql` into a throwaway MySQL container, export to CSV, run in `
       `docker-compose.yml` (`/mnt/oca-purchase-workflow`) and `addons_path` in `config/odoo.conf`.
 - [ ] Install `purchase_request` on a throwaway DB, run its own tests (`--test-tags /purchase_request`).
 - [ ] Dry run: copy of `RUKUN` + install `purchase_request`; run `dana` tests; check logs.
+- [ ] Company setting `po_double_validation = 'one_step'` on PT RUKUN Sahabat Senior (C1).
 - [ ] Spike: `om_approval` gating `button_approved` on `purchase.request`.
 - [ ] PKAB scenario IDs in `docs/qa/test-scenarios.md`.
 
 ### Phase 1 — `pkab`
 - [ ] Manifest (`20.0.1.0.0`, LGPL-3), groups implying OCA/core groups, `ir.access.csv`, rules.
-- [ ] `hr.department` (`pkab_code`, sequences), `stock.warehouse` division, request/line extensions.
+- [ ] `hr.department` (`pkab_code`, sequences), `pkab.site` + analytic setup, request/line extensions, PO picking type and analytic copied from the request (C2, C4).
 - [ ] Stages, approvers + skip, `om_approval` flow, reject wizard, lock, auto-complete cron, history.
-- [ ] Activities + email to the next actor.
+- [ ] Activities + email to the next actor. Two separate notices: waiting for money (`funding`) and waiting for goods (`receiving`). Core RFQ reminders and date activities turned off (C11).
 - [ ] Views by `xpath`, menus, translation. Tests. QA run (then `-i`/`-u` on `RUKUN`).
 
 ### Phase 2 — `pkab_marketlist`
-- [ ] Marketlist kind, catalogue products, numbering, receipt-driven `ml_receiving` → `done`.
+- [ ] Marketlist request type, stock products, numbering, `om_stock_barcode` receipt → `done` (hook on `stock.picking.button_validate`, C7).
 - [ ] Report wizard + QWeb PDF. Optional auto-close (O5). Tests. QA run.
 
 ### Phase 3 — Data migration
@@ -385,12 +405,14 @@ Load `backup_pkab.sql` into a throwaway MySQL container, export to CSV, run in `
 | PKAB-T10 | Cron, `receiving` older than 3 days | `done` |
 | PKAB-T11 | Reject with reason at each stage | `rejected`; requester notified |
 | PKAB-T12 | Another department's user / purchasing on `leader` stage | AccessError / refused |
-| PKAB-T13 | RFQ wizard on a line without product | OCA error shown; purchasing must set a product |
+| PKAB-T13 | Free-text line in the RFQ wizard | RFQ line gets the `PKAB non-stock item` product, the free text as its name, UoM from the category |
+| PKAB-T14 | Purchasing moves `fpbd` → `buying` skipping `funding` | Refused; requester gets the funding notice at `funding` |
 | ML-T01 | Create marketlist | `<pkab_code>/ML/YYMM/001`; `approved`/`ml_purchasing` |
 | ML-T02 | Purchasing adjusts qty, creates and confirms PO | `ml_sent` |
 | ML-T03 | Store keeper validates a partial receipt, then the rest | `qty_done` per line; `done` when closed |
 | ML-T04 | User of another division | Cannot see it |
 | ML-T05 | Report wizard | PDF; cancelled excluded; filters respected |
+| ML-T06 | Receipt validated with `om_stock_barcode` (all lines) | `done` with no requester step; partial receipt stays `ml_receiving` |
 | DANA-REG | `dana` test suite after installing `purchase_request` | All green |
 | IMP-T01 | Import fixture twice | Same counts; states/stages mapped |
 
@@ -403,7 +425,7 @@ QA per `AGENTS.md`: `-i pkab,pkab_marketlist --test-tags /pkab,/pkab_marketlist,
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| O13 | Site = one `stock.warehouse` per site (141 in the source, each with its own locations and receipt type), or one warehouse per division with sites as locations? | One warehouse per **in-use** site (sites with documents in the last 12 months); retired sites imported as archived warehouses. |
+| O14 | Which of the 141 sites are still in use (import filter for `pkab.site`)? | Business input; default: sites with documents in the last 12 months, the rest archived. |
 | O1 | RSS departments: Corporate vs Senior Living | Mapping table from the business. |
 | O3 | Users in several departments | Main department only (R4). |
 | O5 | 7,894 marketlists never closed | Import as-is; optional auto-close cron. |
@@ -411,7 +433,7 @@ QA per `AGENTS.md`: `-i pkab,pkab_marketlist --test-tags /pkab,/pkab_marketlist,
 | O7 | Vendors, prices, vendor bills | Now native through `purchase`; set up vendors and buyers before go-live. |
 | O8 | Link `funding` stage to a `dana` cash request? | Later bridge. |
 
-Settled: `dana` rules (codes on divisions, per-division numbering, same-person skip, no
+Settled 2026-12-21: one general warehouse, sites as `pkab.site` tags with analytic accounts (former O13); new codes only (9); PKAB items free text, marketlist items from stock, UoM from core `uom` (5, 6); `funding` mandatory (8); barcode receipt drives marketlist `done` (10); Pendamping out of scope (3); conflicts C1–C11 in 3.9. Settled: `dana` rules (codes on divisions, per-division numbering, same-person skip, no
 division-head stage); WhatsApp removed (activities + email only); OCA `purchase_request` +
 core `purchase`/`stock` as the dataset (former O10); wait for the OCA merge of
 `purchase_request` into `20.0` before any install (former O12).
