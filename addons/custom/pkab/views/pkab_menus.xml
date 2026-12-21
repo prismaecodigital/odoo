@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <menuitem id="menu_pkab_root" name="Items Request" sequence="60"
+              groups="pkab.group_pkab_user"/>
+
+    <menuitem id="menu_pkab_request" name="Requests" parent="menu_pkab_root"
+              action="action_pkab_request" sequence="10"/>
+
+    <menuitem id="menu_pkab_config" name="Configuration" parent="menu_pkab_root"
+              sequence="90" groups="pkab.group_pkab_manager"/>
+
+    <menuitem id="menu_pkab_site" name="Sites" parent="menu_pkab_config"
+              action="action_pkab_site" sequence="10"/>
+
+</odoo>

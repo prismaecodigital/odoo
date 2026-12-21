@@ -1,0 +1,28 @@
+{
+    "name": "PKAB - Purchase Requests (Items)",
+    "version": "20.0.1.0.0",
+    "category": "Purchases",
+    "summary": "Items purchase requests with leader approval, funding, buying and receiving",
+    "author": "Internal",
+    "license": "LGPL-3",
+    "depends": [
+        "analytic",
+        "hr",
+        "mail",
+        "om_approval",
+        "purchase",
+        "stock",
+        "uom",
+    ],
+    "data": [
+        "security/pkab_security.xml",
+        "security/ir.access.csv",
+        "data/approval_flows.xml",
+        "views/pkab_request_views.xml",
+        "views/pkab_site_views.xml",
+        "views/hr_department_views.xml",
+        "views/pkab_menus.xml",
+    ],
+    "installable": True,
+    "application": True,
+}

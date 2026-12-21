@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_pkab_request_list" model="ir.ui.view">
+        <field name="name">pkab.request.list</field>
+        <field name="model">pkab.request</field>
+        <field name="arch" type="xml">
+            <list string="Item Requests" decoration-muted="stage in ('done', 'rejected')">
+                <field name="name"/>
+                <field name="request_date"/>
+                <field name="requester_id"/>
+                <field name="department_id"/>
+                <field name="division_id"/>
+                <field name="site_id"/>
+                <field name="partner_id"/>
+                <field name="stage" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pkab_request_form" model="ir.ui.view">
+        <field name="name">pkab.request.form</field>
+        <field name="model">pkab.request</field>
+        <field name="arch" type="xml">
+            <form string="Item Request">
+                <header>
+                    <button name="action_submit" type="object" string="Submit"
+                            class="btn-primary" invisible="stage != 'draft'"/>
+                    <button name="action_approve_leader" type="object" string="Approve"
+                            class="btn-primary" invisible="stage != 'leader' or not can_approve"/>
+                    <button name="action_approval_refuse_leader" type="object" string="Refuse"
+                            invisible="stage != 'leader' or not can_approve"/>
+                    <button name="action_to_funding" type="object" string="Waiting for Funds"
+                            groups="pkab.group_pkab_purchasing" invisible="stage != 'fpbd'"/>
+                    <button name="action_to_buying" type="object" string="Funds Confirmed"
+                            groups="pkab.group_pkab_purchasing" invisible="stage != 'funding'"/>
+                    <button name="action_reject" type="object" string="Reject"
+                            groups="pkab.group_pkab_purchasing" invisible="stage not in ('fpbd', 'funding')"/>
+                    <button name="action_create_rfq" type="object" string="Create RFQ"
+                            class="btn-primary" groups="pkab.group_pkab_purchasing" invisible="stage != 'buying'"/>
+                    <button name="action_confirm_received" type="object" string="Confirm Receipt"
+                            class="btn-primary" invisible="stage != 'receiving'"/>
+                    <field name="stage" widget="statusbar"
+                           statusbar_visible="draft,leader,fpbd,funding,buying,receiving,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="requester_id"/>
+                            <field name="department_id"/>
+                            <field name="division_id"/>
+                            <field name="site_id"/>
+                            <field name="approver_leader_id"/>
+                            <field name="can_approve" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="request_date"/>
+                            <field name="partner_id" groups="pkab.group_pkab_purchasing"/>
+                            <field name="reject_reason" invisible="stage not in ('fpbd', 'funding', 'rejected')"/>
+                        </group>
+                    </group>
+                    <field name="description" placeholder="Purpose of the request..."/>
+                    <notebook>
+                        <page string="Items" name="items">
+                            <field name="line_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="specifications"/>
+                                    <field name="brand"/>
+                                    <field name="product_qty"/>
+                                    <field name="uom_id"/>
+                                    <field name="date_required"/>
+                                    <field name="product_id" groups="pkab.group_pkab_purchasing"/>
+                                    <field name="qty_received"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Stage History" name="history">
+                            <field name="history_ids" readonly="1">
+                                <list>
+                                    <field name="date"/>
+                                    <field name="user_id"/>
+                                    <field name="from_stage"/>
+                                    <field name="to_stage"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="RFQs" name="rfqs" groups="pkab.group_pkab_purchasing">
+                            <field name="purchase_order_ids" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_pkab_request_search" model="ir.ui.view">
+        <field name="name">pkab.request.search</field>
+        <field name="model">pkab.request</field>
+        <field name="arch" type="xml">
+            <search string="Item Requests">
+                <field name="name"/>
+                <field name="requester_id"/>
+                <field name="department_id"/>
+                <field name="division_id"/>
+                <filter string="Open" name="open" domain="[('stage', 'not in', ('done', 'rejected'))]"/>
+                <filter string="Waiting for Me" name="waiting_me"
+                        domain="[('stage', '=', 'leader'), ('approver_leader_id', '=', uid)]"/>
+                <filter string="Done or Rejected" name="closed" domain="[('stage', 'in', ('done', 'rejected'))]"/>
+                <group>
+                    <filter string="Stage" name="group_stage" context="{'group_by': 'stage'}"/>
+                    <filter string="Division" name="group_division" context="{'group_by': 'division_id'}"/>
+                    <filter string="Department" name="group_department" context="{'group_by': 'department_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_pkab_request" model="ir.actions.act_window">
+        <field name="name">Item Requests</field>
+        <field name="res_model">pkab.request</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pkab_request_search"/>
+        <field name="context">{'search_default_open': 1}</field>
+    </record>
+
+</odoo>

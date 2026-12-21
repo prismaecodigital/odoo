@@ -166,6 +166,11 @@ What `purchase_request` gives (read from the 19.0 code, same design in the 20.0 
   only when `purchase_request` is in `OCA/purchase-workflow` `20.0`. Check with:
   `gh pr view 3212 -R OCA/purchase-workflow --json state,mergedAt`.
 
+**Decision 2026-12-21 (supersedes O12): own model.** The team will not wait for PR #3212.
+`pkab` defines its own `pkab.request` (not `_inherit` of `purchase.request`) and uses core
+`purchase` / `stock` for RFQ, receipt and stock, `om_approval` for the department head stage.
+Sections 3.3–3.6 describe the target; 3.10 lists what is built and what is not yet.
+
 Other ready-built addons:
 
 | Need | Addon | Verdict |
@@ -332,6 +337,28 @@ What this install brought to `RUKUN`:
 | C11 | Core RFQ reminders and date activities | Turned off; the PKAB activities are the only ones |
 
 ---
+
+### 3.10 Build status (2026-12-21)
+
+Built in `addons/custom/pkab` (version `20.0.1.0.0`, installed on RUKUN; 18 tests green on `qa_pkab`):
+
+- `pkab.request` with stages `draft → leader → fpbd → funding → buying → receiving → done`, plus `rejected`.
+  Numbers per division: `<pkab_code>/YYMM/NNN` (`hr.department.pkab_code`, one `ir.sequence` each).
+- Department head approval through `om_approval` (flow `pkab.approval_flow_leader`); same person or
+  no head → stage skipped (R6).
+- `funding` is a mandatory stage; purchasing cannot jump to `buying` (decision 8).
+- Items (`pkab.request.line`): free text; RFQ lines use the generic `PKAB non-stock item` product per unit
+  family (C5). Odoo 20 has no UoM categories: units belong to a family under the same reference unit.
+- Purchasing creates and confirms one RFQ per open item set; receipt validated (including via
+  `om_stock_barcode`, which calls `button_validate`) moves the request to `receiving` when every item is
+  fully received; the requester confirms → `done`.
+- Security: groups `pkab.group_pkab_user / leader / purchasing / manager`; record access in `ir.access.csv`.
+- Sites: `pkab.site` model (tags, no warehouse per site).
+
+Not built yet (next slices): `request_type = marketlist` and its stock-product lines, the analytic
+distribution on requests (cost of goods), the auto-complete cron for `receiving`, the report wizard, the
+Excel/PDF exports, the import script, and the Activities-only notification rule for core reminders (C11:
+core reminder crons are not yet switched off).
 
 ## 4. Data migration (`tools/import_pkab.py`)
 

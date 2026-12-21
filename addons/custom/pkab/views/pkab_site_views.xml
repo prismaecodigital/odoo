@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_pkab_site_list" model="ir.ui.view">
+        <field name="name">pkab.site.list</field>
+        <field name="model">pkab.site</field>
+        <field name="arch" type="xml">
+            <list string="Sites">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="division_id"/>
+                <field name="analytic_account_id"/>
+                <field name="active" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pkab_site_form" model="ir.ui.view">
+        <field name="name">pkab.site.form</field>
+        <field name="model">pkab.site</field>
+        <field name="arch" type="xml">
+            <form string="Site">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="division_id"/>
+                        </group>
+                        <group>
+                            <field name="analytic_account_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_pkab_site" model="ir.actions.act_window">
+        <field name="name">Sites</field>
+        <field name="res_model">pkab.site</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+</odoo>
