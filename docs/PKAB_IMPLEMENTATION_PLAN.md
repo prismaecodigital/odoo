@@ -338,32 +338,43 @@ What this install brought to `RUKUN`:
 
 ---
 
-### 3.10 Build status (2026-12-21)
+### 3.10 Build status (2026-12-22)
 
-Built in `addons/custom/pkab` (version `20.0.1.0.0`, installed on RUKUN; 18 tests green on `qa_pkab`):
+Built in `addons/custom/pkab` (version `20.0.1.2.0`, merged in PR #18 and installed on RUKUN). Tests: 23 green on
+a fresh `qa_pkab` install (includes the O15 accounting tests).
 
-- `pkab.request` with stages `draft → leader → fpbd → funding → buying → receiving → done`, plus `rejected`.
+- `pkab.request` (`request_type` `item_request` / `marketlist`) with stages
+  `draft → leader → fpbd → funding → buying → receiving → done`, plus `rejected`.
   Numbers per division: `<pkab_code>/YYMM/NNN` (`hr.department.pkab_code`, one `ir.sequence` each).
 - Department head approval through `om_approval` (flow `pkab.approval_flow_leader`); same person or
   no head → stage skipped (R6).
-- `funding` is a mandatory stage; purchasing cannot jump to `buying` (decision 8).
-- Items (`pkab.request.line`): free text; RFQ lines use the generic `PKAB non-stock item` product per unit
+- `funding` is a mandatory stage; purchasing cannot jump to `buying` (decision 8). Reject needs a reason
+  (button and field on the form; no separate wizard).
+- Items (`pkab.request.line`): free text; RFQ lines use the generic `PKAB-NS-<uom root>` product per unit
   family (C5). Odoo 20 has no UoM categories: units belong to a family under the same reference unit.
-- Purchasing creates and confirms one RFQ per open item set; receipt validated (including via
+  Purchasing enters a unit price per item (values the stock and the asset).
+- Accounting treatment per line (O15): product setting (asset type decides), expense, or asset. Only the
+  accounting manager group can override. The vendor bill line takes the asset category or expense account.
+- Purchasing creates and confirms one RFQ per request; a receipt validated (including via
   `om_stock_barcode`, which calls `button_validate`) moves the request to `receiving` when every item is
   fully received; the requester confirms → `done`.
 - Security: groups `pkab.group_pkab_user / leader / purchasing / manager`; record access in `ir.access.csv`.
 - Sites: removed (2026-12-21). The division is the cost tag.
+- Activities are created for the next actor (`_notify`). Email is not built.
 
-Marketlist (`addons/custom/pkab_marketlist`, 20.0.1.0.0, installed on RUKUN; 9 tests green): numbers
-`<pkab_code>/ML/YYMM/NNN`; no department head or funding stage; stock products only; purchasing reviews
-(`fpbd`), starts buying with a vendor (`buying`), and a receipt validated through `om_stock_barcode` closes
-it (`done`), with partial receipts staying open.
+Marketlist (`addons/custom/pkab_marketlist`, version `20.0.1.1.0`, installed on RUKUN; 13 tests green):
+numbers `<pkab_code>/ML/YYMM/NNN`; no department head or funding stage; stock products only; purchasing
+reviews (`fpbd`), starts buying with a vendor (`buying`), and a receipt validated through `om_stock_barcode`
+closes it (`done`), with partial receipts staying open.
+- Issue to division (O16): "Issue to Division" creates an outgoing transfer to a per-division customer-type
+  location. Issues can be partial; you cannot issue more than was received. COGS is booked on the product's
+  expense account, and the analytic account of the division is on the move.
 
-Not built yet (next slices): the marketlist report wizard (QWeb PDF), the auto-close cron (O5), the analytic
-distribution on requests (cost of goods), the auto-complete cron for `receiving`, the report wizard, the
-Excel/PDF exports, the import script, and the Activities-only notification rule for core reminders (C11:
-core reminder crons are not yet switched off).
+QA with the fresh `qa_pkab_marketlist` run (`/pkab,/pkab_marketlist`): 36 tests, 0 failed.
+
+Not built yet: the marketlist report wizard (QWeb PDF); the auto-close cron (O5); the auto-complete cron for
+`receiving`; email notices; switching off the core reminder and date activities (C11); the import script;
+the Excel/PDF exports.
 
 ### 3.11 Accounting mapping (2026-12-22, accounting view)
 
@@ -418,10 +429,9 @@ Load `backup_pkab.sql` into a throwaway MySQL container, export to CSV, run in `
    migrated (bcrypt not accepted by Odoo).
 5. Units → `uom.uom`; split `"22 pcs"` quantities.
 6. Categories + 568 marketlist items → stock `product.category` + `product.product` (stock module, not PKAB).
-7. PKABs → `purchase.request` (`request_type='item_request'`, new code `<pkab_code>/YYMM/NNN` as `name`, legacy code in `legacy_code`, `state` + `pkab_stage`
-   from 3.3), lines without product (free text), history rows. Context:
+7. PKABs → `pkab.request` (`request_type='item_request'`, new code `<pkab_code>/YYMM/NNN` as `name`, legacy code in `legacy_code`, `stage` from 3.3), lines without product (free text), history rows. Context:
    `pkab_import=True, mail_notrack=True, mail_create_nolog=True, tracking_disable=True`.
-8. Marketlists → `purchase.request` (`request_type='marketlist'`), 159k lines in batches of 1,000.
+8. Marketlists → `pkab.request` (`request_type='marketlist'`), 159k lines in batches of 1,000.
    Historical received qty/date go to legacy fields on the line (no fake stock moves or POs).
 9. Open documents only: create `om_approval` requests for `to_approve` ones; RFQs are made by
    purchasing after go-live.
@@ -431,31 +441,33 @@ Load `backup_pkab.sql` into a throwaway MySQL container, export to CSV, run in `
 
 ## 5. Phases and checklist
 
-### Phase 0 — Infrastructure and spike
-- [ ] **Gate:** PR #3212 merged into `OCA/purchase-workflow` `20.0` (O12). Until then nothing
-      below starts.
-- [ ] Clone `OCA/purchase-workflow` branch `20.0` to
-      `addons/oca-purchase-workflow`; add it to `.gitignore`, the `odoo` volumes in
-      `docker-compose.yml` (`/mnt/oca-purchase-workflow`) and `addons_path` in `config/odoo.conf`.
-- [ ] Install `purchase_request` on a throwaway DB, run its own tests (`--test-tags /purchase_request`).
-- [ ] Dry run: copy of `RUKUN` + install `purchase_request`; run `dana` tests; check logs.
-- [ ] Company setting `po_double_validation = 'one_step'` on PT RUKUN Sahabat Senior (C1).
-- [ ] Spike: `om_approval` gating `button_approved` on `purchase.request`.
-- [ ] PKAB scenario IDs in `docs/qa/test-scenarios.md`.
+Status as of 2026-12-22. Details in 3.10.
+
+### Phase 0 — Infrastructure and spike (superseded)
+- [x] The OCA `purchase_request` path is dropped: PKAB uses its own `pkab.request` model (decision 2026-12-21). The OCA gate (O12) no longer applies.
+- [x] Company setting `po_double_validation = 'one_step'` on PT RUKUN Sahabat Senior (C1).
+- [x] Spike: `om_approval` gating the department-head step (built in `pkab.request`).
+- [x] PKAB scenario IDs and results in `docs/qa/test-scenarios.md`.
+- [ ] Dry run of the RUKUN copy with `dana` tests (the `DANA-REG` row below).
 
 ### Phase 1 — `pkab`
-- [ ] Manifest (`20.0.1.0.0`, LGPL-3), groups implying OCA/core groups, `ir.access.csv`, rules.
-- [ ] `hr.department` (`pkab_code`, sequences), analytic setup per division, request/line extensions, PO picking type and analytic copied from the request (C2, C4).
-- [ ] Stages, approvers + skip, `om_approval` flow, reject wizard, lock, auto-complete cron, history.
-- [ ] Activities + email to the next actor. Two separate notices: waiting for money (`funding`) and waiting for goods (`receiving`). Core RFQ reminders and date activities turned off (C11).
-- [ ] Views by `xpath`, menus, translation. Tests. QA run (then `-i`/`-u` on `RUKUN`).
+- [x] Manifest (`20.0.1.2.0`), groups, `ir.access.csv`, record rules.
+- [x] `hr.department` (`pkab_code`, sequences); analytic per division via `dana`; RFQ picking type from the warehouse.
+- [x] Stages, department-head approval and skip, `om_approval` flow, reject with reason, history.
+- [~] Activities for the next actor are built. Email is not. Core RFQ reminders and date activities are not yet switched off (C11).
+- [~] Auto-complete cron for `receiving` is not built (PKAB-T10).
+- [x] Accounting treatment per item (O15), tested.
+- [x] Views, menus, tests (23 green on `qa_pkab`), QA on `RUKUN` done.
 
 ### Phase 2 — `pkab_marketlist`
-- [ ] Marketlist request type, stock products, numbering, `om_stock_barcode` receipt → `done` (hook on `stock.picking.button_validate`, C7).
-- [ ] Report wizard + QWeb PDF. Optional auto-close (O5). Tests. QA run.
+- [x] Marketlist request type, stock products, numbering, `om_stock_barcode` receipt → `done` (hook on `stock.picking.button_validate`, C7).
+- [x] Issue to division with COGS and division analytic (O16), tested.
+- [ ] Report wizard + QWeb PDF (ML-T05).
+- [ ] Optional auto-close (O5).
+- [x] Tests (13 green) and QA run on `RUKUN`.
 
 ### Phase 3 — Data migration
-- [ ] Script; dry run on a throwaway DB; reconcile with Section 2.4; run on `RUKUN` after backup.
+- [ ] Script (`tools/import_pkab.py`) not started. Dry run on a throwaway DB; reconcile with Section 2.4; run on `RUKUN` after backup.
 
 ### Phase 4 — Cut-over
 - [ ] Training; Laravel read-only; delta import; links updated.
@@ -463,6 +475,8 @@ Load `backup_pkab.sql` into a throwaway MySQL container, export to CSV, run in `
 ---
 
 ## 6. Test plan (`TransactionCase` / `Form`, `post_install`, `-at_install`)
+
+Scenario IDs below use the first design's state names. The built states are in 3.10 and in `docs/qa/test-scenarios.md`.
 
 | ID | Scenario | Expected |
 | --- | --- | --- |
