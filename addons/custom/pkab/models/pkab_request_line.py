@@ -20,6 +20,14 @@ class PkabRequestLine(models.Model):
     product_id = fields.Many2one(
         "product.product", string="Product",
         help="Empty for free-text items. Purchasing may pick a stock product before the RFQ.")
+    unit_price = fields.Float(
+        string="Unit Price", digits="Product Price",
+        help="Vendor price per unit, entered by purchasing before the RFQ. It values the stock and the asset.")
+    accounting_treatment = fields.Selection(
+        [("product", "Product setting"), ("expense", "Expense"), ("asset", "Asset")],
+        string="Accounting Treatment", default="product", required=True,
+        help="Product setting: an asset when the product has an asset type, else an expense. "
+        "Only the accounting manager can change it.")
     purchase_line_ids = fields.One2many("purchase.order.line", "pkab_line_id", string="RFQ Lines")
     qty_received = fields.Float(
         string="Received", digits="Product Unit", compute="_compute_qty_received", store=True, compute_sudo=True)
@@ -40,13 +48,21 @@ class PkabRequestLine(models.Model):
             if line.request_id.stage not in ("draft", "leader", "fpbd", "funding"):
                 raise UserError(_("The items of %s can no longer be changed.", line.request_id.display_name))
 
+    def _check_treatment_access(self, vals):
+        if "accounting_treatment" in vals and not self.env.user.has_group("account.group_account_manager"):
+            raise UserError(_("Only the accounting manager can change the accounting treatment."))
+
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get("accounting_treatment", "product") != "product":
+                self._check_treatment_access(vals)
         lines = super().create(vals_list)
         lines._check_editable()
         return lines
 
     def write(self, vals):
+        self._check_treatment_access(vals)
         self._check_editable()
         return super().write(vals)
 

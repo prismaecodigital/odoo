@@ -37,9 +37,6 @@ class PkabRequest(models.Model):
         check_company=True, default=lambda self: self.env.user.employee_id.department_id)
     division_id = fields.Many2one(
         "hr.department", string="Division", compute="_compute_division_id", store=True, readonly=True)
-    site_id = fields.Many2one(
-        "pkab.site", string="Site", check_company=True, tracking=True,
-        domain="[('division_id', '=', division_id)]")
     request_date = fields.Date(string="Request Date", default=fields.Date.context_today, required=True,
                                readonly=True)
     description = fields.Text(string="Purpose")
@@ -98,7 +95,7 @@ class PkabRequest(models.Model):
                 division = department
                 while division.parent_id:
                     division = division.parent_id
-                vals["name"] = division._pkab_next_name()
+                vals["name"] = division._pkab_next_name(vals.get("request_type"))
         requests = super().create(vals_list)
         for request in requests:
             request.env["pkab.status.history"].sudo().create({
@@ -274,7 +271,7 @@ class PkabRequest(models.Model):
             "uom_id": line.uom_id.id,
             "date_planned": fields.Datetime.to_datetime(line.date_required) or fields.Datetime.now(),
             "pkab_line_id": line.id,
-            "price_unit": 0.0,
+            "price_unit": line.unit_price,
         }
 
     # ------------------------------------------------------------------
@@ -292,8 +289,16 @@ class PkabRequest(models.Model):
             if request_lines and all(
                 line.qty_received >= line.product_qty for line in request_lines
             ):
-                request._set_stage("receiving", _("Items received. Please confirm."))
-                request._notify(request.requester_id, _("Confirm receipt of %s", request.name))
+                stage = request._pkab_after_receipt_stage()
+                request._set_stage(stage, _("Items received."))
+                if stage == "receiving":
+                    request._notify(request.requester_id, _("Confirm receipt of %s", request.name))
+
+    def _pkab_after_receipt_stage(self):
+        """Stage once every item is received. Items wait for the requester's confirmation; marketlists
+        close on the receipt itself (plan decision 10)."""
+        self.ensure_one()
+        return "receiving"
 
     def action_confirm_received(self):
         self._ensure_stage("receiving")

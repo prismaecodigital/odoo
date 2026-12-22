@@ -11,7 +11,6 @@
                 <field name="requester_id"/>
                 <field name="department_id"/>
                 <field name="division_id"/>
-                <field name="site_id"/>
                 <field name="partner_id"/>
                 <field name="stage" widget="badge"/>
             </list>
@@ -52,7 +51,6 @@
                             <field name="requester_id"/>
                             <field name="department_id"/>
                             <field name="division_id"/>
-                            <field name="site_id"/>
                             <field name="approver_leader_id"/>
                             <field name="can_approve" invisible="1"/>
                         </group>
@@ -75,6 +73,8 @@
                                     <field name="uom_id"/>
                                     <field name="date_required"/>
                                     <field name="product_id" groups="pkab.group_pkab_purchasing"/>
+                                    <field name="unit_price" groups="pkab.group_pkab_purchasing"/>
+                                    <field name="accounting_treatment" groups="account.group_account_manager"/>
                                     <field name="qty_received"/>
                                 </list>
                             </field>

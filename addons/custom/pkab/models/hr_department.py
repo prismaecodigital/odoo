@@ -11,7 +11,9 @@ class HrDepartment(models.Model):
         "Set it on top-level divisions only.",
     )
     pkab_sequence_id = fields.Many2one(
-        "ir.sequence", string="PKAB Request Sequence", copy=False, readonly=True)
+        "ir.sequence", string="PKAB Item Sequence", copy=False, readonly=True)
+    pkab_marketlist_sequence_id = fields.Many2one(
+        "ir.sequence", string="PKAB Marketlist Sequence", copy=False, readonly=True)
 
     _pkab_code_uniq = models.Constraint("unique(pkab_code)", "The PKAB code must be unique.")
 
@@ -19,31 +21,46 @@ class HrDepartment(models.Model):
     def create(self, vals_list):
         departments = super().create(vals_list)
         for department in departments.filtered(lambda d: d.pkab_code and not d.parent_id):
-            department._pkab_ensure_sequence()
+            department._pkab_ensure_sequences()
         return departments
 
     def write(self, vals):
         res = super().write(vals)
         if "pkab_code" in vals:
             for department in self.filtered(lambda d: d.pkab_code and not d.parent_id):
-                department._pkab_ensure_sequence()
+                department._pkab_ensure_sequences()
         return res
 
-    def _pkab_ensure_sequence(self):
+    def _pkab_ensure_sequences(self):
         self.ensure_one()
-        if self.pkab_sequence_id:
-            self.pkab_sequence_id.sudo().prefix = f"{self.pkab_code}/%(y)s%(month)s/"
-            return
-        self.sudo().pkab_sequence_id = self.env["ir.sequence"].sudo().create({
-            "name": _("PKAB Request %s", self.pkab_code),
-            "code": f"pkab.request.{self.id}",
-            "prefix": f"{self.pkab_code}/%(y)s%(month)s/",
+        self._pkab_sequence_for_field("pkab_sequence_id", f"{self.pkab_code}/%(y)s%(month)s/",
+                                      _("PKAB Item %s", self.pkab_code))
+        self._pkab_sequence_for_field("pkab_marketlist_sequence_id",
+                                      f"{self.pkab_code}/ML/%(y)s%(month)s/",
+                                      _("PKAB Marketlist %s", self.pkab_code))
+
+    def _pkab_sequence_for_field(self, field, prefix, name):
+        self.ensure_one()
+        sequence = self[field]
+        if sequence:
+            sequence.sudo().prefix = prefix
+            return sequence
+        sequence = self.env["ir.sequence"].sudo().create({
+            "name": name,
+            "code": f"pkab.{field}.{self.id}",
+            "prefix": prefix,
             "padding": 3,
             "use_date_range": True,
         })
+        self.sudo()[field] = sequence
+        return sequence
 
-    def _pkab_next_name(self):
+    def _pkab_next_name(self, request_type=None):
+        """Next number of a division for an item request or a marketlist."""
         self.ensure_one()
-        if not self.pkab_sequence_id:
-            raise UserError(_("Set a PKAB code on the division '%s' first.", self.display_name))
-        return self.pkab_sequence_id.next_by_id()
+        field = "pkab_marketlist_sequence_id" if request_type == "marketlist" else "pkab_sequence_id"
+        if not self[field]:
+            if not self.pkab_code:
+                raise UserError(_("Set a PKAB code on the division '%s' first.", self.display_name))
+            self._pkab_ensure_sequences()
+        return self[field].next_by_id()
