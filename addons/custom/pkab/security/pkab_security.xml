@@ -30,6 +30,7 @@
             <field name="name">Manager</field>
             <field name="privilege_id" ref="res_groups_privilege_pkab"/>
             <field name="implied_ids" eval="[(4, ref('pkab.group_pkab_purchasing'))]"/>
+            <field name="user_ids" eval="[(4, ref('base.user_admin')), (4, ref('base.user_root'))]"/>
         </record>
 
     </data>

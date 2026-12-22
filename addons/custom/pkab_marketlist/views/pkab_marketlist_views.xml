@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_pkab_request_form_marketlist" model="ir.ui.view">
+        <field name="name">pkab.request.form.marketlist</field>
+        <field name="model">pkab.request</field>
+        <field name="inherit_id" ref="pkab.view_pkab_request_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="request_type" invisible="1"/>
+            </xpath>
+            <xpath expr="//button[@name='action_to_funding']" position="attributes">
+                <attribute name="invisible">request_type == 'marketlist' or stage != 'fpbd'</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_to_buying']" position="attributes">
+                <attribute name="invisible">request_type == 'marketlist' or stage != 'funding'</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_create_rfq']" position="after">
+                <button name="action_issue_to_division" type="object" string="Issue to Division"
+                        groups="pkab.group_pkab_purchasing"
+                        invisible="request_type != 'marketlist' or stage not in ('buying', 'done')"/>
+            </xpath>
+            <xpath expr="//field[@name='qty_received']" position="after">
+                <field name="issued_qty" readonly="1"/>
+                <field name="to_issue_qty" readonly="1"/>
+            </xpath>
+            <xpath expr="//button[@name='action_to_buying']" position="after">
+                <button name="action_to_buying" type="object" string="Start Buying"
+                        groups="pkab.group_pkab_purchasing"
+                        invisible="request_type != 'marketlist' or stage != 'fpbd'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_pkab_marketlist" model="ir.actions.act_window">
+        <field name="name">Marketlists</field>
+        <field name="res_model">pkab.request</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('request_type', '=', 'marketlist')]</field>
+        <field name="context">{'default_request_type': 'marketlist', 'search_default_open': 1}</field>
+        <field name="search_view_id" ref="pkab.view_pkab_request_search"/>
+    </record>
+
+    <menuitem id="menu_pkab_marketlist" name="Marketlists" parent="pkab.menu_pkab_root"
+              action="action_pkab_marketlist" sequence="20"/>
+
+</odoo>

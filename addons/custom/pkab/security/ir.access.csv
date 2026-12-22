@@ -10,5 +10,3 @@ access_pkab_line_manager,PKAB line manager,pkab.request.line,pkab.group_pkab_man
 access_pkab_history_user,PKAB history requester,pkab.status.history,pkab.group_pkab_user,r,"[('request_id.requester_id', '=', user.id)]"
 access_pkab_history_leader,PKAB history department head,pkab.status.history,pkab.group_pkab_leader,r,"[('request_id.approver_leader_id', '=', user.id)]"
 access_pkab_history_purchasing,PKAB history purchasing,pkab.status.history,pkab.group_pkab_purchasing,r,
-access_pkab_site_user,PKAB site user,pkab.site,base.group_user,r,
-access_pkab_site_manager,PKAB site manager,pkab.site,pkab.group_pkab_manager,cru,
