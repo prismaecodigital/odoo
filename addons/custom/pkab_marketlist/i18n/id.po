@@ -1,0 +1,314 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pkab_marketlist
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0-20261203\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 04:33+0000\n"
+"PO-Revision-Date: 2026-12-23 04:33+0000\n"
+"Last-Translator: \n"
+"Language: id\n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pkab_marketlist
+#: model:ir.actions.report,print_report_name:pkab_marketlist.action_report_marketlist
+msgid "'Marketlist Report'"
+msgstr "'Laporan Marketlist'"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Add at least one product before submitting %s."
+msgstr "Tambahkan minimal satu produk sebelum mengajukan %s."
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_marketlist_report_wizard_form
+msgid "Cancel"
+msgstr "Batal"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__create_uid
+msgid "Created by"
+msgstr "Dibuat oleh"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__create_date
+msgid "Created on"
+msgstr "Dibuat pada"
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_hr_department
+msgid "Department"
+msgstr "Departemen"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_hr_department__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_location__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_move__display_name
+msgid "Display Name"
+msgstr "Nama Tampilan"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Division"
+msgstr "Divisi"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/hr_department.py:0
+msgid "Division %s"
+msgstr "Divisi %s"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__division_ids
+msgid "Divisions"
+msgstr "Divisi"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request_line.py:0
+msgid "Every marketlist line needs a stock product (%s)."
+msgstr "Setiap baris marketlist harus memakai produk stok (%s)."
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__date_from
+msgid "From"
+msgstr "Dari"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Issue %s created for %s."
+msgstr "Pengeluaran %s dibuat untuk %s."
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_request_form_marketlist
+msgid "Issue to Division"
+msgstr "Keluarkan ke Divisi"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__issued_qty
+msgid "Issued"
+msgstr "Dikeluarkan"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__issue_move_ids
+msgid "Issues to Divisions"
+msgstr "Pengeluaran ke Divisi"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Item"
+msgstr "Barang"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__write_uid
+msgid "Last Updated by"
+msgstr "Terakhir Diubah oleh"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__write_date
+msgid "Last Updated on"
+msgstr "Terakhir Diubah pada"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,help:pkab_marketlist.field_pkab_marketlist_report_wizard__division_ids
+msgid "Leave empty for all divisions."
+msgstr "Kosongkan untuk semua divisi."
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Marketlist"
+msgstr "Marketlist"
+
+#. module: pkab_marketlist
+#: model:ir.actions.act_window,name:pkab_marketlist.action_pkab_marketlist_report_wizard
+#: model:ir.actions.report,name:pkab_marketlist.action_report_marketlist
+#: model:ir.ui.menu,name:pkab_marketlist.menu_pkab_marketlist_report
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_marketlist_report_wizard_form
+msgid "Marketlist Report"
+msgstr "Laporan Marketlist"
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_pkab_marketlist_report_wizard
+msgid "Marketlist Report Wizard"
+msgstr "Wizard Laporan Marketlist"
+
+#. module: pkab_marketlist
+#: model:ir.module.module,summary:base.module_pkab_marketlist
+msgid ""
+"Marketlist purchase requests of stock products, received with barcode "
+"scanning"
+msgstr "Permintaan pembelian marketlist untuk produk stok, diterima dengan pemindaian barcode"
+
+#. module: pkab_marketlist
+#: model:ir.actions.act_window,name:pkab_marketlist.action_pkab_marketlist
+#: model:ir.ui.menu,name:pkab_marketlist.menu_pkab_marketlist
+msgid "Marketlists"
+msgstr "Marketlist"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Marketlists have no funding stage. Set the vendor and create the RFQ."
+msgstr "Marketlist tidak memiliki tahap dana. Isi vendor lalu buat RFQ."
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/wizard/pkab_marketlist_report_wizard.py:0
+msgid "No marketlists match these filters."
+msgstr "Tidak ada marketlist yang sesuai dengan filter ini."
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/hr_department.py:0
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "No warehouse exists for %s."
+msgstr "Belum ada gudang untuk %s."
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Nothing received is left to issue on %s."
+msgstr "Tidak ada barang diterima yang tersisa untuk dikeluarkan pada %s."
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Only marketlists are issued to divisions."
+msgstr "Hanya marketlist yang dikeluarkan ke divisi."
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Ordered"
+msgstr "Dipesan"
+
+#. module: pkab_marketlist
+#: model:ir.module.module,shortdesc:base.module_pkab_marketlist
+msgid "PKAB - Marketlist"
+msgstr "PKAB - Marketlist"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_location__pkab_division_id
+msgid "PKAB Division"
+msgstr "Divisi PKAB"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_move__pkab_line_id
+msgid "PKAB Item"
+msgstr "Barang PKAB"
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_pkab_request
+msgid "PKAB Item Request"
+msgstr "Permintaan Barang PKAB"
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_pkab_request_line
+msgid "PKAB Request Line"
+msgstr "Baris Permintaan PKAB"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_marketlist_report_wizard_form
+msgid "Print PDF"
+msgstr "Cetak PDF"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Purchasing is buying the marketlist."
+msgstr "Purchasing sedang membeli marketlist."
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Received"
+msgstr "Diterima"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Request date"
+msgstr "Tanggal permintaan"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Requester"
+msgstr "Pemohon"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Review marketlist %s"
+msgstr "Tinjau marketlist %s"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Set the vendor on %s before buying."
+msgstr "Isi vendor pada %s sebelum membeli."
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Stage"
+msgstr "Tahap"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_request_form_marketlist
+msgid "Start Buying"
+msgstr "Mulai Membeli"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Submitted to purchasing."
+msgstr "Diajukan ke purchasing."
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Subtotal"
+msgstr "Subtotal"
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/hr_department.py:0
+msgid "The division '%s' has no analytic account yet."
+msgstr "Divisi '%s' belum memiliki akun analitik."
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/wizard/pkab_marketlist_report_wizard.py:0
+msgid "The start date must be before the end date."
+msgstr "Tanggal awal harus sebelum tanggal akhir."
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__date_to
+msgid "To"
+msgstr "Sampai"
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__to_issue_qty
+msgid "To Issue"
+msgstr "Belum Dikeluarkan"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Unit"
+msgstr "Satuan"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Unit price"
+msgstr "Harga satuan"
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Vendor"
+msgstr "Vendor"

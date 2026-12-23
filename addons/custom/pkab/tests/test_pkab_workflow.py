@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from odoo import fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 
 from odoo.addons.pkab.tests.test_pkab_request import PkabCase
@@ -22,6 +22,33 @@ class TestPkabWorkflow(PkabCase):
         self._stock_receive(request)
         self.assertEqual(request.stage, "receiving")
         return request
+
+    # Approver and access ----------------------------------------------
+
+    def test_department_without_head_uses_the_division_head(self):
+        self.division.manager_id = self.department.manager_id
+        self.department.manager_id = False
+        request = self._new_request()
+        self.assertEqual(request.approver_leader_id, self.leader)
+        request.with_user(self.requester).action_submit()
+        self.assertEqual(request.stage, "leader")
+
+    def test_purchasing_cannot_act_before_the_department_head(self):
+        request = self._new_request()
+        request.with_user(self.requester).action_submit()
+        purchasing = request.with_user(self.purchaser)
+        purchasing.reject_reason = "x"
+        for action in ("action_approve_leader", "action_to_funding", "action_reject"):
+            with self.assertRaises(UserError):
+                getattr(purchasing, action)()
+        self.assertEqual(request.stage, "leader")
+
+    def test_others_cannot_see_a_request(self):
+        request = self._new_request()
+        self.assertFalse(self.env["pkab.request"].with_user(self.other).search([("id", "=", request.id)]))
+        self.env.invalidate_all()
+        with self.assertRaises(AccessError):
+            request.with_user(self.other).read(["name"])
 
     # Guards -----------------------------------------------------------
 

@@ -1,0 +1,333 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pkab_marketlist
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0-20261203\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 04:33+0000\n"
+"PO-Revision-Date: 2026-12-23 04:33+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pkab_marketlist
+#: model:ir.actions.report,print_report_name:pkab_marketlist.action_report_marketlist
+msgid "'Marketlist Report'"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Add at least one product before submitting %s."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_marketlist_report_wizard_form
+msgid "Cancel"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_hr_department
+msgid "Department"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_hr_department__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_location__display_name
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_move__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Division"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/hr_department.py:0
+msgid "Division %s"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__division_ids
+msgid "Divisions"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request_line.py:0
+msgid "Every marketlist line needs a stock product (%s)."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__date_from
+msgid "From"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_hr_department__id
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__id
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request__id
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__id
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_location__id
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_move__id
+msgid "ID"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_stock_location
+msgid "Inventory Location"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Issue %s created for %s."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_request_form_marketlist
+msgid "Issue to Division"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__issued_qty
+msgid "Issued"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__issue_move_ids
+msgid "Issues to Divisions"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Item"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,help:pkab_marketlist.field_pkab_marketlist_report_wizard__division_ids
+msgid "Leave empty for all divisions."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Marketlist"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.actions.act_window,name:pkab_marketlist.action_pkab_marketlist_report_wizard
+#: model:ir.actions.report,name:pkab_marketlist.action_report_marketlist
+#: model:ir.ui.menu,name:pkab_marketlist.menu_pkab_marketlist_report
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_marketlist_report_wizard_form
+msgid "Marketlist Report"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_pkab_marketlist_report_wizard
+msgid "Marketlist Report Wizard"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.module.module,summary:base.module_pkab_marketlist
+msgid ""
+"Marketlist purchase requests of stock products, received with barcode "
+"scanning"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.actions.act_window,name:pkab_marketlist.action_pkab_marketlist
+#: model:ir.ui.menu,name:pkab_marketlist.menu_pkab_marketlist
+msgid "Marketlists"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Marketlists have no funding stage. Set the vendor and create the RFQ."
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/wizard/pkab_marketlist_report_wizard.py:0
+msgid "No marketlists match these filters."
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/hr_department.py:0
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "No warehouse exists for %s."
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Nothing received is left to issue on %s."
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Only marketlists are issued to divisions."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Ordered"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.module.module,shortdesc:base.module_pkab_marketlist
+msgid "PKAB - Marketlist"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_location__pkab_division_id
+msgid "PKAB Division"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_stock_move__pkab_line_id
+msgid "PKAB Item"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_pkab_request
+msgid "PKAB Item Request"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_pkab_request_line
+msgid "PKAB Request Line"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_marketlist_report_wizard_form
+msgid "Print PDF"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Purchasing is buying the marketlist."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Received"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Request date"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Requester"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Review marketlist %s"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Set the vendor on %s before buying."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Stage"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.view_pkab_request_form_marketlist
+msgid "Start Buying"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model,name:pkab_marketlist.model_stock_move
+msgid "Stock Move"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/pkab_request.py:0
+msgid "Submitted to purchasing."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Subtotal"
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/models/hr_department.py:0
+msgid "The division '%s' has no analytic account yet."
+msgstr ""
+
+#. module: pkab_marketlist
+#. odoo-python
+#: code:addons/pkab_marketlist/wizard/pkab_marketlist_report_wizard.py:0
+msgid "The start date must be before the end date."
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_marketlist_report_wizard__date_to
+msgid "To"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model:ir.model.fields,field_description:pkab_marketlist.field_pkab_request_line__to_issue_qty
+msgid "To Issue"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Unit"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Unit price"
+msgstr ""
+
+#. module: pkab_marketlist
+#: model_terms:ir.ui.view,arch_db:pkab_marketlist.report_marketlist_document
+msgid "Vendor"
+msgstr ""

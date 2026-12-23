@@ -1,0 +1,760 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pkab
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0-20261203\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 04:33+0000\n"
+"PO-Revision-Date: 2026-12-23 04:33+0000\n"
+"Last-Translator: \n"
+"Language: id\n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/purchase_order.py:0
+msgid "%(vendor)s changed receipt dates: %(dates)s"
+msgstr "%(vendor)s mengubah tanggal penerimaan: %(dates)s"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "%s has no number yet."
+msgstr "%s belum memiliki nomor."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "%s is closed and can no longer be changed."
+msgstr "%s sudah ditutup dan tidak dapat diubah lagi."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "%s is in stage '%s', which does not allow this step."
+msgstr "%s berada di tahap '%s', sehingga langkah ini tidak dapat dilakukan."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "%s was rejected: %s"
+msgstr "%s ditolak: %s"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/purchase_order_line.py:0
+msgid "'%s' has no asset type, so it cannot be booked as an asset."
+msgstr "'%s' tidak memiliki jenis aset, sehingga tidak dapat dicatat sebagai aset."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "A new request starts as a draft."
+msgstr "Permintaan baru dimulai sebagai draf."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__accounting_treatment
+msgid "Accounting Treatment"
+msgstr "Perlakuan Akuntansi"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Add at least one item before submitting %s."
+msgstr "Tambahkan minimal satu barang sebelum mengajukan %s."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "All items of %s already have an RFQ."
+msgstr "Semua barang di %s sudah memiliki RFQ."
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Approve"
+msgstr "Setujui"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Approved by %s."
+msgstr "Disetujui oleh %s."
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request_line__accounting_treatment__asset
+msgid "Asset"
+msgstr "Aset"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__brand
+msgid "Brand"
+msgstr "Merek"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Closed automatically: receipt not confirmed within %s days."
+msgstr "Ditutup otomatis: penerimaan tidak dikonfirmasi dalam %s hari."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__company_id
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__company_id
+msgid "Company"
+msgstr "Perusahaan"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Confirm Receipt"
+msgstr "Konfirmasi Penerimaan"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Confirm receipt of %s"
+msgstr "Konfirmasi penerimaan %s"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Create RFQ"
+msgstr "Buat RFQ"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__create_uid
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__create_uid
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__create_uid
+msgid "Created by"
+msgstr "Dibuat oleh"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__create_date
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__create_date
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__create_date
+msgid "Created on"
+msgstr "Dibuat pada"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__date
+msgid "Date"
+msgstr "Tanggal"
+
+#. module: pkab
+#: model:ir.model,name:pkab.model_hr_department
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__department_id
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Department"
+msgstr "Departemen"
+
+#. module: pkab
+#: model:approval.step,name:pkab.approval_step_leader
+#: model:res.groups,name:pkab.group_pkab_leader
+msgid "Department Head"
+msgstr "Kepala Departemen"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__approver_leader_id
+msgid "Department Head (approver)"
+msgstr "Kepala Departemen (penyetuju)"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_account_move_line__display_name
+#: model:ir.model.fields,field_description:pkab.field_hr_department__display_name
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__display_name
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__display_name
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__display_name
+#: model:ir.model.fields,field_description:pkab.field_purchase_order__display_name
+#: model:ir.model.fields,field_description:pkab.field_purchase_order_line__display_name
+#: model:ir.model.fields,field_description:pkab.field_stock_picking__display_name
+msgid "Display Name"
+msgstr "Nama Tampilan"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__division_id
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Division"
+msgstr "Divisi"
+
+#. module: pkab
+#: model:ir.model.fields,help:pkab.field_hr_department__pkab_code
+msgid ""
+"Division code used in request numbers, e.g. RSS gives RSS/2612/001. Set it "
+"on top-level divisions only."
+msgstr "Kode divisi untuk nomor permintaan, misalnya RSS menghasilkan RSS/2612/001. Isi hanya pada divisi tingkat teratas."
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__done
+msgid "Done"
+msgstr "Selesai"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Done or Rejected"
+msgstr "Selesai atau Ditolak"
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__draft
+msgid "Draft"
+msgstr "Draf"
+
+#. module: pkab
+#: model:ir.model.fields,help:pkab.field_pkab_request_line__product_id
+msgid ""
+"Empty for free-text items. Purchasing may pick a stock product before the "
+"RFQ."
+msgstr "Kosong untuk barang yang diketik bebas. Purchasing dapat memilih produk stok sebelum RFQ dibuat."
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request_line__accounting_treatment__expense
+msgid "Expense"
+msgstr "Beban"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__from_stage
+msgid "From Stage"
+msgstr "Dari Tahap"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Funds Confirmed"
+msgstr "Dana Tersedia"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Funds confirmed. Purchasing is buying the items."
+msgstr "Dana tersedia. Purchasing sedang membeli barang."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Give a reason to reject %s."
+msgstr "Isi alasan untuk menolak %s."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__name
+msgid "Item"
+msgstr "Barang"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Item Request"
+msgstr "Permintaan Barang"
+
+#. module: pkab
+#: model:ir.actions.act_window,name:pkab.action_pkab_request
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_list
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Item Requests"
+msgstr "Permintaan Barang"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__line_ids
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__request_type__item_request
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Items"
+msgstr "Barang"
+
+#. module: pkab
+#: model:ir.module.module,summary:base.module_pkab
+msgid ""
+"Items purchase requests with leader approval, funding, buying and receiving"
+msgstr "Permintaan pembelian barang dengan persetujuan kepala departemen, dana, pembelian dan penerimaan"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Items received."
+msgstr "Barang diterima."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__write_uid
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__write_uid
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__write_uid
+msgid "Last Updated by"
+msgstr "Terakhir Diubah oleh"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__write_date
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__write_date
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__write_date
+msgid "Last Updated on"
+msgstr "Terakhir Diubah pada"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__legacy_code
+msgid "Legacy Number"
+msgstr "Nomor Lama"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__legacy_quantity
+msgid "Legacy Quantity"
+msgstr "Jumlah Lama"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__legacy_received_qty
+msgid "Legacy Received"
+msgstr "Diterima (Lama)"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__legacy_received_date
+msgid "Legacy Received On"
+msgstr "Tanggal Diterima (Lama)"
+
+#. module: pkab
+#: model:res.groups,name:pkab.group_pkab_manager
+msgid "Manager"
+msgstr "Manajer"
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__request_type__marketlist
+msgid "Marketlist"
+msgstr "Marketlist"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "My Requests"
+msgstr "Permintaan Saya"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "No warehouse exists for %s."
+msgstr "Belum ada gudang untuk %s."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__name
+msgid "Number"
+msgstr "Nomor"
+
+#. module: pkab
+#: model:ir.model.fields,help:pkab.field_pkab_request__legacy_code
+msgid "Number of the request in the former PKAB application."
+msgstr "Nomor permintaan di aplikasi PKAB lama."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Only purchasing can do this."
+msgstr "Hanya purchasing yang dapat melakukan ini."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request_line.py:0
+msgid "Only the accounting manager can change the accounting treatment."
+msgstr "Hanya manajer akuntansi yang dapat mengubah perlakuan akuntansi."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Only the requester can do this on %s."
+msgstr "Hanya pemohon yang dapat melakukan ini pada %s."
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Open"
+msgstr "Terbuka"
+
+#. module: pkab
+#: model:ir.ui.menu,name:pkab.menu_pkab_root
+#: model:res.groups.privilege,name:pkab.res_groups_privilege_pkab
+msgid "PKAB"
+msgstr "PKAB"
+
+#. module: pkab
+#: model:ir.module.module,shortdesc:base.module_pkab
+msgid "PKAB - Purchase Requests (Items)"
+msgstr "PKAB - Permintaan Pembelian (Barang)"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_hr_department__pkab_code
+msgid "PKAB Code"
+msgstr "Kode PKAB"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_purchase_order_line__pkab_line_id
+msgid "PKAB Item"
+msgstr "Barang PKAB"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/hr_department.py:0
+msgid "PKAB Item %s"
+msgstr "Barang PKAB %s"
+
+#. module: pkab
+#: model:ir.model,name:pkab.model_pkab_request
+msgid "PKAB Item Request"
+msgstr "Permintaan Barang PKAB"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_hr_department__pkab_sequence_id
+msgid "PKAB Item Sequence"
+msgstr "Urutan Nomor Barang PKAB"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/hr_department.py:0
+msgid "PKAB Marketlist %s"
+msgstr "Marketlist PKAB %s"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_hr_department__pkab_marketlist_sequence_id
+msgid "PKAB Marketlist Sequence"
+msgstr "Urutan Nomor Marketlist PKAB"
+
+#. module: pkab
+#: model:ir.model,name:pkab.model_pkab_request_line
+msgid "PKAB Request Line"
+msgstr "Baris Permintaan PKAB"
+
+#. module: pkab
+#: model:ir.model,name:pkab.model_pkab_status_history
+msgid "PKAB Stage History"
+msgstr "Riwayat Tahap PKAB"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "PKAB non-stock item (%s)"
+msgstr "Barang non-stok PKAB (%s)"
+
+#. module: pkab
+#: model:approval.rule,name:pkab.approval_flow_leader
+msgid "PKAB: Department Head approval"
+msgstr "PKAB: Persetujuan Kepala Departemen"
+
+#. module: pkab
+#: model:ir.actions.server,name:pkab.ir_cron_auto_complete_ir_actions_server
+msgid "PKAB: close requests with unconfirmed receipt"
+msgstr "PKAB: tutup permintaan yang penerimaannya tidak dikonfirmasi"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__product_id
+msgid "Product"
+msgstr "Produk"
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request_line__accounting_treatment__product
+msgid "Product setting"
+msgstr "Pengaturan produk"
+
+#. module: pkab
+#: model:ir.model.fields,help:pkab.field_pkab_request_line__accounting_treatment
+msgid ""
+"Product setting: an asset when the product has an asset type, else an "
+"expense. Only the accounting manager can change it."
+msgstr "Pengaturan produk: aset jika produk memiliki jenis aset, selain itu beban. Hanya manajer akuntansi yang dapat mengubahnya."
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__buying
+#: model:res.groups,name:pkab.group_pkab_purchasing
+msgid "Purchasing"
+msgstr "Pembelian"
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__fpbd
+msgid "Purchasing Review"
+msgstr "Pengajuan FPBD"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__description
+msgid "Purpose"
+msgstr "Keperluan"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Purpose of the request..."
+msgstr "Keperluan permintaan..."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__product_qty
+msgid "Quantity"
+msgstr "Jumlah"
+
+#. module: pkab
+#: model:ir.model.fields,help:pkab.field_pkab_request_line__legacy_quantity
+msgid "Quantity and unit as typed in the former PKAB application."
+msgstr "Jumlah dan satuan seperti yang diketik di aplikasi PKAB lama."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "RFQ %s created and confirmed."
+msgstr "RFQ %s dibuat dan dikonfirmasi."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__purchase_line_ids
+msgid "RFQ Lines"
+msgstr "Baris RFQ"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "RFQs"
+msgstr "RFQ"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__purchase_order_ids
+msgid "RFQs / Orders"
+msgstr "RFQ / Pesanan"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Receipt confirmed by %s."
+msgstr "Penerimaan dikonfirmasi oleh %s."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__qty_received
+msgid "Received"
+msgstr "Diterima"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Refuse"
+msgstr "Tolak"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Refused by %s: %s"
+msgstr "Ditolak oleh %s: %s"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Reject"
+msgstr "Tolak"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__reject_reason
+msgid "Reject Reason"
+msgstr "Alasan Penolakan"
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__rejected
+msgid "Rejected"
+msgstr "Ditolak"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Rejected: %s"
+msgstr "Ditolak: %s"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__request_id
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__request_id
+msgid "Request"
+msgstr "Permintaan"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__request_date
+msgid "Request Date"
+msgstr "Tanggal Permintaan"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__requester_id
+#: model:res.groups,name:pkab.group_pkab_user
+msgid "Requester"
+msgstr "Pemohon"
+
+#. module: pkab
+#: model:ir.ui.menu,name:pkab.menu_pkab_request
+msgid "Requests"
+msgstr "Permintaan"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__date_required
+msgid "Required Date"
+msgstr "Tanggal Dibutuhkan"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Review PKAB %s"
+msgstr "Tinjau PKAB %s"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__sequence
+msgid "Sequence"
+msgstr "Urutan"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/hr_department.py:0
+msgid "Set a PKAB code on the division '%s' first."
+msgstr "Isi dulu kode PKAB pada divisi '%s'."
+
+#. module: pkab
+#: model:ir.model.fields,help:pkab.field_pkab_request__partner_id
+msgid "Set by purchasing before the RFQ is created."
+msgstr "Diisi oleh purchasing sebelum RFQ dibuat."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Set the vendor on %s before buying."
+msgstr "Isi vendor pada %s sebelum membeli."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Set the vendor on %s first."
+msgstr "Isi dulu vendor pada %s."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__specifications
+msgid "Specifications"
+msgstr "Spesifikasi"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__stage
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__state
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Stage"
+msgstr "Tahap"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__history_ids
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Stage History"
+msgstr "Riwayat Tahap"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Submit"
+msgstr "Ajukan"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Submitted. No department head approval needed."
+msgstr "Diajukan. Tidak perlu persetujuan kepala departemen."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Submitted. Waiting for %s."
+msgstr "Diajukan. Menunggu %s."
+
+#. module: pkab
+#: model:ir.model.constraint,message:pkab.constraint_hr_department_pkab_code_uniq
+msgid "The PKAB code must be unique."
+msgstr "Kode PKAB harus unik."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "The department of %s can only be changed while it is a draft."
+msgstr "Departemen %s hanya dapat diubah selama masih draf."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request_line.py:0
+msgid "The items of %s can no longer be changed."
+msgstr "Barang di %s tidak dapat diubah lagi."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request_line.py:0
+msgid "The quantity of '%s' must be positive."
+msgstr "Jumlah '%s' harus lebih dari nol."
+
+#. module: pkab
+#: model:ir.model.constraint,message:pkab.constraint_pkab_request_name_company_uniq
+msgid "The request number must be unique per company."
+msgstr "Nomor permintaan harus unik per perusahaan."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid ""
+"The stage, number, type and people of a request are set by its workflow."
+msgstr "Tahap, nomor, jenis dan orang pada permintaan diatur oleh alur kerjanya."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid ""
+"The unit '%s' of '%s' does not belong to the unit family of its product."
+msgstr "Satuan '%s' pada '%s' tidak sesuai dengan kelompok satuan produknya."
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__to_stage
+msgid "To Stage"
+msgstr "Ke Tahap"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__request_type
+msgid "Type"
+msgstr "Jenis"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__uom_id
+msgid "Unit"
+msgstr "Satuan"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request_line__unit_price
+msgid "Unit Price"
+msgstr "Harga Satuan"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_status_history__user_id
+msgid "User"
+msgstr "Pengguna"
+
+#. module: pkab
+#: model:ir.model.fields,field_description:pkab.field_pkab_request__partner_id
+msgid "Vendor"
+msgstr "Vendor"
+
+#. module: pkab
+#: model:ir.model.fields,help:pkab.field_pkab_request_line__unit_price
+msgid ""
+"Vendor price per unit, entered by purchasing before the RFQ. It values the "
+"stock and the asset."
+msgstr "Harga vendor per satuan, diisi purchasing sebelum RFQ. Dipakai untuk nilai stok dan aset."
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__leader
+msgid "Waiting for Department Head"
+msgstr "Menunggu Persetujuan Kepala Departemen"
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__funding
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Waiting for Funds"
+msgstr "Menunggu Dana"
+
+#. module: pkab
+#: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__receiving
+msgid "Waiting for Goods Confirmation"
+msgstr "Menunggu Konfirmasi Penerimaan"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Waiting for Me"
+msgstr "Menunggu Saya"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Waiting for funds for %s"
+msgstr "Menunggu dana untuk %s"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Waiting for funds. Purchasing will inform you."
+msgstr "Menunggu dana. Purchasing akan memberi tahu Anda."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "no reason given"
+msgstr "tanpa alasan"
