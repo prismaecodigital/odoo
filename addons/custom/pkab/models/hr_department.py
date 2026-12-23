@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from dateutil.relativedelta import relativedelta
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
@@ -63,4 +67,27 @@ class HrDepartment(models.Model):
             if not self.pkab_code:
                 raise UserError(_("Set a PKAB code on the division '%s' first.", self.display_name))
             self._pkab_ensure_sequences()
-        return self[field].next_by_id()
+        today = fields.Date.context_today(self)
+        self._pkab_ensure_month_range(self[field], today)
+        return self[field].next_by_id(sequence_date=today)
+
+    def _pkab_ensure_month_range(self, sequence, day):
+        """Odoo opens yearly date ranges on its own; the PKAB counter restarts every month."""
+        Range = self.env["ir.sequence.date_range"].sudo()
+        first = day.replace(day=1)
+        last = first + relativedelta(months=1, days=-1)
+        current = Range.search([
+            ("sequence_id", "=", sequence.id), ("date_from", "<=", day), ("date_to", ">=", day)], limit=1)
+        if current and current.date_from >= first and current.date_to <= last:
+            return current
+        number = 1
+        if current:
+            # A yearly range from before: close it, and continue its counter for the running month only.
+            number = current.number_next_actual
+            if current.date_from < first:
+                current.date_to = first - timedelta(days=1)
+            else:
+                current.date_to = last
+                return current
+        return Range.create({
+            "sequence_id": sequence.id, "date_from": first, "date_to": last, "number_next": number})
