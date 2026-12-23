@@ -1,6 +1,6 @@
 {
     "name": "PKAB - Marketlist",
-    "version": "20.0.1.1.0",
+    "version": "20.0.1.2.0",
     "category": "Purchases",
     "summary": "Marketlist purchase requests of stock products, received with barcode scanning",
     "author": "Internal",
@@ -12,7 +12,10 @@
         "stock_account",
     ],
     "data": [
+        "security/ir.access.csv",
         "views/pkab_marketlist_views.xml",
+        "report/pkab_marketlist_report.xml",
+        "views/pkab_marketlist_report_views.xml",
     ],
     "installable": True,
 }
