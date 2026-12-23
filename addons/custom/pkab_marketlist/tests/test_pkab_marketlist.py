@@ -106,6 +106,28 @@ class TestPkabMarketlist(TransactionCase):
         picking.with_context(skip_backorder=True).button_validate()
         self.assertEqual(request.stage, "buying")
 
+    def test_receiving_the_rest_closes_the_marketlist(self):
+        request = self._marketlist(lines=2)
+        request.with_user(self.requester).action_submit()
+        self._buy(request)
+        order = request.sudo().purchase_order_ids
+        first = order.picking_ids
+        first.move_ids[0].quantity = 3
+        first.move_ids[1].quantity = 0
+        dialog = first.button_validate()  # asks whether to keep a backorder for the rest
+        self.env[dialog["res_model"]].with_context(dialog["context"]).create({}).process()
+        self.assertEqual(first.state, "done")
+        self.assertEqual(request.stage, "buying")
+        rest = self.env["stock.picking"].search([("backorder_id", "=", first.id)])
+        self.assertEqual(len(rest), 1, "no backorder for the rest")
+        rest.move_ids.quantity = 3
+        rest.button_validate()
+        self.assertEqual(request.stage, "done")
+
+    def test_other_requester_cannot_see_it(self):
+        request = self._marketlist()
+        self.assertFalse(self.env["pkab.request"].with_user(self.other).search([("id", "=", request.id)]))
+
     def test_purchasing_can_reject_with_reason(self):
         request = self._marketlist()
         request.with_user(self.requester).action_submit()
