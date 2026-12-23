@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
@@ -13,7 +15,13 @@ STAGES = [
     ("rejected", "Rejected"),
 ]
 OPEN_STAGES = ("draft", "leader", "fpbd", "funding", "buying", "receiving")
+CLOSED_STAGES = ("done", "rejected")
 APPROVAL_FLOW_XMLID = "pkab.approval_flow_leader"
+# Set by the application only: changing them directly would skip the approval steps.
+SYSTEM_FIELDS = {"stage", "name", "request_type", "requester_id", "company_id", "approver_leader_id", "legacy_code"}
+# Not editable once the request is closed.
+CONTENT_FIELDS = {"department_id", "request_date", "description", "partner_id", "reject_reason", "line_ids"}
+AUTO_COMPLETE_DAYS = 3
 
 
 class PkabRequest(models.Model):
@@ -81,6 +89,7 @@ class PkabRequest(models.Model):
                 node = node.parent_id
             request.approver_leader_id = leader
 
+    @api.depends("line_ids.purchase_line_ids.order_id")
     def _compute_purchase_order_ids(self):
         for request in self:
             request.purchase_order_ids = request.line_ids.purchase_line_ids.order_id
@@ -100,15 +109,31 @@ class PkabRequest(models.Model):
                     division = division.parent_id
                 vals["name"] = division._pkab_next_name(vals.get("request_type"))
         requests = super().create(vals_list)
+        if not self.env.su and any(request.stage != "draft" for request in requests):
+            raise UserError(_("A new request starts as a draft."))
         for request in requests:
             request.env["pkab.status.history"].sudo().create({
                 "request_id": request.id, "from_stage": False, "to_stage": request.stage})
         return requests
 
+    def write(self, vals):
+        if not self.env.su:
+            if SYSTEM_FIELDS & set(vals):
+                raise UserError(_("The stage, number, type and people of a request are set by its workflow."))
+            for request in self:
+                if request.stage in CLOSED_STAGES and CONTENT_FIELDS & set(vals):
+                    raise UserError(_("%s is closed and can no longer be changed.", request.display_name))
+                if "department_id" in vals and request.stage != "draft":
+                    raise UserError(_("The department of %s can only be changed while it is a draft.",
+                                      request.display_name))
+        return super().write(vals)
+
     def _set_stage(self, stage, message=None):
         for request in self:
             old = request.stage
-            request.write({"stage": stage})
+            request.sudo().write({"stage": stage})
+            # The notices of the previous stage are settled; the ones users planned themselves stay.
+            request.sudo().activity_ids.filtered("automated").unlink()
             request.env["pkab.status.history"].sudo().create({
                 "request_id": request.id, "from_stage": old, "to_stage": stage})
             if message:
@@ -127,6 +152,10 @@ class PkabRequest(models.Model):
             if request.stage not in stages:
                 raise UserError(_("%s is in stage '%s', which does not allow this step.",
                                   request.display_name, dict(STAGES)[request.stage]))
+
+    def _ensure_purchasing(self):
+        if not self.env.su and not self.env.user.has_group("pkab.group_pkab_purchasing"):
+            raise UserError(_("Only purchasing can do this."))
 
     def _ensure_requester(self):
         for request in self:
@@ -166,7 +195,11 @@ class PkabRequest(models.Model):
         reason = refusal.note or _("no reason given")
         self.sudo().write({"reject_reason": reason})
         self._set_stage("rejected", _("Refused by %s: %s", self.env.user.name, reason))
-        self.activity_ids.unlink()
+        self._notify_rejected()
+
+    def _notify_rejected(self):
+        for request in self:
+            request._notify(request.requester_id, _("%s was rejected: %s", request.name, request.reject_reason))
 
     def action_approval_refuse_leader(self):
         """Refuse dialog of the department head (om_approval opens the note)."""
@@ -185,6 +218,7 @@ class PkabRequest(models.Model):
     def action_to_funding(self):
         """Purchasing tells the requester that the money is being waited for. It is a stage of its own:
         nothing skips it (plan decision 8)."""
+        self._ensure_purchasing()
         self._ensure_stage("fpbd")
         for request in self:
             request._set_stage("funding", _("Waiting for funds. Purchasing will inform you."))
@@ -193,6 +227,7 @@ class PkabRequest(models.Model):
                 summary=_("Waiting for funds for %s", request.name))
 
     def action_to_buying(self):
+        self._ensure_purchasing()
         self._ensure_stage("funding")
         for request in self:
             if not request.partner_id:
@@ -201,12 +236,13 @@ class PkabRequest(models.Model):
 
     def action_reject(self):
         """Purchasing rejects with the reason typed in the form."""
+        self._ensure_purchasing()
         self._ensure_stage("fpbd", "funding")
         for request in self:
             if not (request.reject_reason or "").strip():
                 raise UserError(_("Give a reason to reject %s.", request.display_name))
             request._set_stage("rejected", _("Rejected: %s", request.reject_reason))
-            request.activity_ids.unlink()
+            request._notify_rejected()
 
     # ------------------------------------------------------------------
     # Stage 3: RFQ / purchase orders
@@ -239,6 +275,7 @@ class PkabRequest(models.Model):
         return product
 
     def action_create_rfq(self):
+        self._ensure_purchasing()
         self._ensure_stage("buying")
         for request in self:
             if not request.partner_id:
@@ -254,6 +291,7 @@ class PkabRequest(models.Model):
                 "company_id": request.company_id.id,
                 "picking_type_id": warehouse.in_type_id.id,
                 "origin": request.name,
+                "receipt_reminder_email": False,  # PKAB sends its own notices
                 "order_line": [(0, 0, request._pkab_rfq_line_vals(line)) for line in lines],
             })
             order.button_confirm()
@@ -284,7 +322,8 @@ class PkabRequest(models.Model):
     @api.model
     def _pkab_sync_receipts(self, pickings):
         """Called after a picking is validated: a buying request whose lines are all received moves on."""
-        lines = pickings.move_ids.purchase_line_id.pkab_line_id
+        # The warehouse user who validates has no access to PKAB requests or purchase orders.
+        lines = pickings.sudo().move_ids.purchase_line_id.pkab_line_id
         for request in lines.request_id:
             if request.stage != "buying":
                 continue
@@ -308,4 +347,13 @@ class PkabRequest(models.Model):
         self._ensure_requester()
         for request in self:
             request._set_stage("done", _("Receipt confirmed by %s.", self.env.user.name))
-            request.activity_ids.unlink()
+
+    @api.model
+    def _cron_auto_complete(self):
+        """Close the requests whose requester did not confirm the receipt in time."""
+        limit = fields.Datetime.now() - timedelta(days=AUTO_COMPLETE_DAYS)
+        for request in self.search([("stage", "=", "receiving")]):
+            received = request.history_ids.filtered(lambda step: step.to_stage == "receiving").mapped("date")
+            if received and max(received) <= limit:
+                request._set_stage("done", _(
+                    "Closed automatically: receipt not confirmed within %s days.", AUTO_COMPLETE_DAYS))

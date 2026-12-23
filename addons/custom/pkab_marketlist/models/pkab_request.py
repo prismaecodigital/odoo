@@ -30,6 +30,7 @@ class PkabRequest(models.Model):
 
     def action_to_buying(self):
         """Marketlists go from purchasing review to buying; items keep the purchasing check."""
+        self._ensure_purchasing()
         items = self - self._ml()
         marketlists = self._ml()
         if items:
@@ -49,6 +50,7 @@ class PkabRequest(models.Model):
 
     def action_issue_to_division(self):
         """Issue what was received to the division: an outgoing transfer, costed as COGS on the division."""
+        self._ensure_purchasing()
         for request in self:
             request._ensure_stage("buying", "done")
             if request.request_type != "marketlist":

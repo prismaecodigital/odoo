@@ -5,8 +5,7 @@ from odoo.tests import Form, tagged
 from odoo.tests.common import TransactionCase
 
 
-@tagged("post_install", "-at_install")
-class TestPkabRequest(TransactionCase):
+class PkabCase(TransactionCase):
 
     @classmethod
     def setUpClass(cls):
@@ -52,6 +51,10 @@ class TestPkabRequest(TransactionCase):
                 for move in picking.move_ids:
                     move.quantity = move.product_uom_qty
                 picking.button_validate()
+
+
+@tagged("post_install", "-at_install")
+class TestPkabRequest(PkabCase):
 
     # Numbering --------------------------------------------------------
 
@@ -162,7 +165,7 @@ class TestPkabRequest(TransactionCase):
         request.with_user(self.leader).action_submit()
         request.with_user(self.purchaser).action_to_funding()
         request.with_user(self.purchaser).partner_id = False
-        request.stage = "buying"
+        request.sudo().stage = "buying"
         with self.assertRaises(UserError):
             request.with_user(self.purchaser).action_create_rfq()
 

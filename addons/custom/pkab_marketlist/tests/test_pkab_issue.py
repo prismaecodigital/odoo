@@ -37,7 +37,7 @@ class TestPkabIssue(TransactionCase):
             "name": "Issue Division", "pkab_code": "ISD", "company_id": cls.company.id})
         cls.vendor = cls.env["res.partner"].create({"name": "Issue Vendor"})
 
-    def _done_marketlist(self, qty=3):
+    def _done_marketlist(self, qty=3, receive_as=None):
         request = self.env["pkab.request"].with_user(self.requester).create({
             "request_type": "marketlist", "requester_id": self.requester.id,
             "department_id": self.division.id,
@@ -49,7 +49,8 @@ class TestPkabIssue(TransactionCase):
         request.with_user(self.purchaser).action_to_buying()
         request.with_user(self.purchaser).action_create_rfq()
         order = request.sudo().purchase_order_ids
-        for picking in order.picking_ids:
+        self.env.invalidate_all()
+        for picking in order.picking_ids.with_user(receive_as or self.env.user):
             for move in picking.move_ids:
                 move.quantity = move.product_uom_qty
             picking.button_validate()
@@ -72,6 +73,13 @@ class TestPkabIssue(TransactionCase):
         line = request.sudo().line_ids
         self.assertEqual(line.issued_qty, 2)
         self.assertEqual(line.to_issue_qty, 1)
+
+    def test_receipt_by_a_warehouse_user_closes_the_marketlist(self):
+        keeper = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Store Keeper", "login": "issue_keeper",
+            "group_ids": [(6, 0, [self.env.ref("stock.group_stock_user").id])]})
+        request = self._done_marketlist(receive_as=keeper)
+        self.assertEqual(request.stage, "done")
 
     def test_cannot_issue_more_than_received(self):
         request = self._done_marketlist(qty=3)

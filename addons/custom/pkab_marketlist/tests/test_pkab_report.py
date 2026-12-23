@@ -45,7 +45,7 @@ class TestPkabMarketlistReport(TransactionCase):
         inside = self._marketlist(self.division_a, date(2026, 6, 1))
         outside = self._marketlist(self.division_a, date(2025, 6, 1))
         rejected = self._marketlist(self.division_a, date(2026, 6, 2))
-        rejected.stage = "rejected"
+        rejected.sudo().stage = "rejected"
         found = self._wizard()._get_requests()
         self.assertIn(inside, found)
         self.assertNotIn(outside, found)
