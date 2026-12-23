@@ -50,7 +50,7 @@
                     <group>
                         <group>
                             <field name="requester_id"/>
-                            <field name="department_id"/>
+                            <field name="department_id" readonly="stage != 'draft'"/>
                             <field name="division_id"/>
                             <field name="approver_leader_id"/>
                             <field name="can_approve" invisible="1"/>
@@ -58,11 +58,14 @@
                         <group>
                             <field name="request_date"/>
                             <field name="legacy_code" invisible="not legacy_code"/>
-                            <field name="partner_id" groups="pkab.group_pkab_purchasing"/>
-                            <field name="reject_reason" invisible="stage not in ('fpbd', 'funding', 'rejected')"/>
+                            <field name="partner_id" groups="pkab.group_pkab_purchasing"
+                                   readonly="stage in ('done', 'rejected')"/>
+                            <field name="reject_reason" invisible="stage not in ('fpbd', 'funding', 'rejected')"
+                                   readonly="stage == 'rejected'"/>
                         </group>
                     </group>
-                    <field name="description" placeholder="Purpose of the request..."/>
+                    <field name="description" placeholder="Purpose of the request..."
+                           readonly="stage in ('done', 'rejected')"/>
                     <notebook>
                         <page string="Items" name="items">
                             <field name="line_ids">
@@ -113,6 +116,8 @@
                 <field name="requester_id"/>
                 <field name="department_id"/>
                 <field name="division_id"/>
+                <filter string="My Requests" name="mine" domain="[('requester_id', '=', uid)]"/>
+                <separator/>
                 <filter string="Open" name="open" domain="[('stage', 'not in', ('done', 'rejected'))]"/>
                 <filter string="Waiting for Me" name="waiting_me"
                         domain="[('stage', '=', 'leader'), ('approver_leader_id', '=', uid)]"/>
@@ -131,6 +136,7 @@
         <field name="res_model">pkab.request</field>
         <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_pkab_request_search"/>
+        <field name="domain">[('request_type', '=', 'item_request')]</field>
         <field name="context">{'search_default_open': 1}</field>
     </record>
 

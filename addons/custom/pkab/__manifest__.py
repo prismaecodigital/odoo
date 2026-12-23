@@ -1,6 +1,6 @@
 {
     "name": "PKAB - Purchase Requests (Items)",
-    "version": "20.0.1.3.0",
+    "version": "20.0.1.4.0",
     "category": "Purchases",
     "summary": "Items purchase requests with leader approval, funding, buying and receiving",
     "author": "Internal",
@@ -12,6 +12,7 @@
         "om_account_asset",
         "om_approval",
         "purchase",
+        "purchase_stock",
         "stock",
         "uom",
     ],
@@ -19,6 +20,7 @@
         "security/pkab_security.xml",
         "security/ir.access.csv",
         "data/approval_flows.xml",
+        "data/ir_cron.xml",
         "views/pkab_request_views.xml",
         "views/hr_department_views.xml",
         "views/pkab_menus.xml",

@@ -338,9 +338,9 @@ What this install brought to `RUKUN`:
 
 ---
 
-### 3.10 Build status (2026-12-22)
+### 3.10 Build status (2026-12-23)
 
-Built in `addons/custom/pkab` (version `20.0.1.3.0`, installed on RUKUN). Tests: 24 green on
+Built in `addons/custom/pkab` (version `20.0.1.4.0`, installed on RUKUN). Tests: 33 green on
 a fresh `qa_pkab` install (includes the O15 accounting tests).
 
 - `pkab.request` (`request_type` `item_request` / `marketlist`) with stages
@@ -360,9 +360,10 @@ a fresh `qa_pkab` install (includes the O15 accounting tests).
   fully received; the requester confirms → `done`.
 - Security: groups `pkab.group_pkab_user / leader / purchasing / manager`; record access in `ir.access.csv`.
 - Sites: removed (2026-12-21). The division is the cost tag.
-- Activities are created for the next actor (`_notify`). Email is not built.
+- Activities are created for the next actor (`_notify`) and mailed by Odoo; a daily job closes receipts not
+  confirmed within 3 days.
 
-Marketlist (`addons/custom/pkab_marketlist`, version `20.0.1.2.0`, installed on RUKUN; 18 tests green):
+Marketlist (`addons/custom/pkab_marketlist`, version `20.0.1.3.0`, installed on RUKUN; 21 tests green):
 numbers `<pkab_code>/ML/YYMM/NNN`; no department head or funding stage; stock products only; purchasing
 reviews (`fpbd`), starts buying with a vendor (`buying`), and a receipt validated through `om_stock_barcode`
 closes it (`done`), with partial receipts staying open.
@@ -373,9 +374,8 @@ closes it (`done`), with partial receipts staying open.
 
 QA with the fresh `qa_pkab_marketlist` run (`/pkab,/pkab_marketlist`): 36 tests, 0 failed.
 
-Not built yet: the auto-close cron (O5); the auto-complete cron for
-`receiving`; email notices; switching off the core reminder and date activities (C11); the import script;
-the Excel/PDF exports.
+Not built: a store keeper group (core `stock.group_stock_user` is enough to validate receipts, tested), Indonesian
+labels, and Excel exports beyond Odoo's own list export.
 
 ### 3.11 Accounting mapping (2026-12-22, accounting view)
 
@@ -461,30 +461,33 @@ skipped (external ids `pkab_import.<table>_<id>`).
 
 ## 5. Phases and checklist
 
-Status as of 2026-12-22. Details in 3.10.
+Status as of 2026-12-23. Details in 3.10.
 
 ### Phase 0 — Infrastructure and spike (superseded)
 - [x] The OCA `purchase_request` path is dropped: PKAB uses its own `pkab.request` model (decision 2026-12-21). The OCA gate (O12) no longer applies.
 - [x] Company setting `po_double_validation = 'one_step'` on PT RUKUN Sahabat Senior (C1).
 - [x] Spike: `om_approval` gating the department-head step (built in `pkab.request`).
 - [x] PKAB scenario IDs and results in `docs/qa/test-scenarios.md`.
-- [ ] Dry run of the RUKUN copy with `dana` tests (the `DANA-REG` row below).
+- [x] `dana` tests with both PKAB addons installed: 75 green on a fresh database (`DANA-REG`, 2026-12-23).
 
 ### Phase 1 — `pkab`
-- [x] Manifest (`20.0.1.2.0`), groups, `ir.access.csv`, record rules.
+- [x] Manifest (`20.0.1.4.0`), groups, `ir.access.csv`, record rules.
 - [x] `hr.department` (`pkab_code`, sequences); analytic per division via `dana`; RFQ picking type from the warehouse.
 - [x] Stages, department-head approval and skip, `om_approval` flow, reject with reason, history.
-- [~] Activities for the next actor are built. Email is not. Core RFQ reminders and date activities are not yet switched off (C11).
-- [~] Auto-complete cron for `receiving` is not built (PKAB-T10).
+- [x] Activities for the next actor; Odoo mails each one, following the user's notification preference. They close when the stage moves on. The requester is told about a rejection. Needs an outgoing mail server.
+- [x] Core receipt reminder and date activity off on PKAB orders only (C11); new vendor dates become a note.
+- [x] Server-side guards: stage and people of a request change through the workflow only; purchasing steps need the purchasing group; closed requests are locked (R10, D2).
+- [x] Auto-complete cron: `receiving` for 3 days without confirmation → `done` (PKAB-T10).
+- [ ] Indonesian labels (`i18n/id.po`): not built; only English is active on `RUKUN`.
 - [x] Accounting treatment per item (O15), tested.
-- [x] Views, menus, tests (23 green on `qa_pkab`), QA on `RUKUN` done.
+- [x] Views, menus, tests (33 green on `qa_pkab`), QA on `RUKUN` done.
 
 ### Phase 2 — `pkab_marketlist`
 - [x] Marketlist request type, stock products, numbering, `om_stock_barcode` receipt → `done` (hook on `stock.picking.button_validate`, C7).
 - [x] Issue to division with COGS and division analytic (O16), tested.
 - [x] Report wizard + QWeb PDF (ML-T05): period and division filters, rejected left out. Built 2026-12-22, `pkab_marketlist` 20.0.1.2.0.
-- [ ] Optional auto-close (O5).
-- [x] Tests (18 green) and QA run on `RUKUN`.
+- [x] Auto-close (O5): not wanted; open marketlists stay open (2026-12-23).
+- [x] Tests (21 green) and QA run on `RUKUN`.
 
 ### Phase 3 — Data migration
 - [x] Script `tools/import_pkab.py`, RSS only; dry run on a copy of RUKUN reconciles with the dump (2026-12-23).

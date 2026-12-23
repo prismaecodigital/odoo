@@ -1,3 +1,4 @@
+from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
@@ -101,3 +102,14 @@ class TestPkabAccounting(TransactionCase):
         })
         with self.assertRaises(UserError):
             request.with_user(self.requester).line_ids.accounting_treatment = "asset"
+
+    def test_posting_the_bill_creates_the_asset(self):
+        self.vendor.property_account_payable_id = self.env["account.account"].create({
+            "name": "QA Payable", "code": "QAT2100", "account_type": "liability_payable", "reconcile": True})
+        line = self._bill_for(self.laptop)
+        line.quantity = 1  # nothing was received in this test, so the bill proposes 0
+        line.move_id.invoice_date = fields.Date.today()
+        line.move_id.action_post()
+        asset = self.env["account.asset.asset"].search([("category_id", "=", self.category.id)])
+        self.assertEqual(len(asset), 1)
+        self.assertEqual(asset.value, 100.0)
