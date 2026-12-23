@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_marketlist" model="ir.actions.report">
+        <field name="name">Marketlist Report</field>
+        <field name="model">pkab.request</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">pkab_marketlist.report_marketlist_document</field>
+        <field name="print_report_name">'Marketlist Report'</field>
+    </record>
+
+    <template id="report_marketlist_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>Marketlist <t t-out="doc.name"/></h2>
+                        <table class="table table-sm">
+                            <tr>
+                                <th>Division</th><td><t t-out="doc.division_id.name"/></td>
+                                <th>Request date</th><td><t t-out="doc.request_date"/></td>
+                            </tr>
+                            <tr>
+                                <th>Requester</th><td><t t-out="doc.requester_id.name"/></td>
+                                <th>Stage</th><td><t t-out="dict(doc._fields['stage'].selection).get(doc.stage)"/></td>
+                            </tr>
+                            <tr>
+                                <th>Vendor</th><td colspan="3"><t t-out="doc.partner_id.name"/></td>
+                            </tr>
+                        </table>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Item</th>
+                                    <th class="text-end">Ordered</th>
+                                    <th class="text-end">Received</th>
+                                    <th>Unit</th>
+                                    <th class="text-end">Unit price</th>
+                                    <th class="text-end">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="doc.line_ids" t-as="line">
+                                    <td><t t-out="line.name"/></td>
+                                    <td class="text-end"><t t-out="line.product_qty"/></td>
+                                    <td class="text-end"><t t-out="line.qty_received"/></td>
+                                    <td><t t-out="line.uom_id.name"/></td>
+                                    <td class="text-end"><t t-out="line.unit_price" t-options="{'widget': 'monetary', 'display_currency': doc.company_id.currency_id}"/></td>
+                                    <td class="text-end"><t t-out="line.product_qty * line.unit_price" t-options="{'widget': 'monetary', 'display_currency': doc.company_id.currency_id}"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

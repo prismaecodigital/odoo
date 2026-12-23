@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pkab_marketlist_report_wizard_form" model="ir.ui.view">
+        <field name="name">pkab.marketlist.report.wizard.form</field>
+        <field name="model">pkab.marketlist.report.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Marketlist Report">
+                <group>
+                    <group>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                    </group>
+                    <group>
+                        <field name="division_ids" widget="many2many_tags"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_print" type="object" string="Print PDF" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_pkab_marketlist_report_wizard" model="ir.actions.act_window">
+        <field name="name">Marketlist Report</field>
+        <field name="res_model">pkab.marketlist.report.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_pkab_marketlist_report"
+              name="Marketlist Report"
+              parent="pkab.menu_pkab_root"
+              action="action_pkab_marketlist_report_wizard"
+              groups="pkab.group_pkab_purchasing"
+              sequence="30"/>
+</odoo>

@@ -1,0 +1,3 @@
+id,name,model_id,group_id/id,operation,domain
+access_pkab_marketlist_report_wizard_purchasing,PKAB marketlist report wizard purchasing,pkab.marketlist.report.wizard,pkab.group_pkab_purchasing,crud,
+access_pkab_marketlist_report_wizard_manager,PKAB marketlist report wizard manager,pkab.marketlist.report.wizard,pkab.group_pkab_manager,crud,

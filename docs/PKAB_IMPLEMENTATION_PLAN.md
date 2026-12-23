@@ -362,17 +362,18 @@ a fresh `qa_pkab` install (includes the O15 accounting tests).
 - Sites: removed (2026-12-21). The division is the cost tag.
 - Activities are created for the next actor (`_notify`). Email is not built.
 
-Marketlist (`addons/custom/pkab_marketlist`, version `20.0.1.1.0`, installed on RUKUN; 13 tests green):
+Marketlist (`addons/custom/pkab_marketlist`, version `20.0.1.2.0`, installed on RUKUN; 18 tests green):
 numbers `<pkab_code>/ML/YYMM/NNN`; no department head or funding stage; stock products only; purchasing
 reviews (`fpbd`), starts buying with a vendor (`buying`), and a receipt validated through `om_stock_barcode`
 closes it (`done`), with partial receipts staying open.
+- Report (2026-12-22): wizard "Marketlist Report" under PKAB, period and optional divisions; rejected excluded; one QWeb PDF with lines. Tests: 13 marketlist tests, 5 report tests.
 - Issue to division (O16): "Issue to Division" creates an outgoing transfer to a per-division customer-type
   location. Issues can be partial; you cannot issue more than was received. COGS is booked on the product's
   expense account, and the analytic account of the division is on the move.
 
 QA with the fresh `qa_pkab_marketlist` run (`/pkab,/pkab_marketlist`): 36 tests, 0 failed.
 
-Not built yet: the marketlist report wizard (QWeb PDF); the auto-close cron (O5); the auto-complete cron for
+Not built yet: the auto-close cron (O5); the auto-complete cron for
 `receiving`; email notices; switching off the core reminder and date activities (C11); the import script;
 the Excel/PDF exports.
 
@@ -462,9 +463,9 @@ Status as of 2026-12-22. Details in 3.10.
 ### Phase 2 — `pkab_marketlist`
 - [x] Marketlist request type, stock products, numbering, `om_stock_barcode` receipt → `done` (hook on `stock.picking.button_validate`, C7).
 - [x] Issue to division with COGS and division analytic (O16), tested.
-- [ ] Report wizard + QWeb PDF (ML-T05).
+- [x] Report wizard + QWeb PDF (ML-T05): period and division filters, rejected left out. Built 2026-12-22, `pkab_marketlist` 20.0.1.2.0.
 - [ ] Optional auto-close (O5).
-- [x] Tests (13 green) and QA run on `RUKUN`.
+- [x] Tests (18 green) and QA run on `RUKUN`.
 
 ### Phase 3 — Data migration
 - [ ] Script (`tools/import_pkab.py`) not started. Dry run on a throwaway DB; reconcile with Section 2.4; run on `RUKUN` after backup.
