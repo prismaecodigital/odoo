@@ -490,13 +490,13 @@ Status as of 2026-12-23. Details in 3.10.
 
 ### Phase 3 — Data migration
 - [x] Script `tools/import_pkab.py`, RSS only; dry run on a copy of RUKUN reconciles with the dump (2026-12-23).
-- [ ] Business confirms `tools/pkab_department_map.csv` (O1).
+- [x] `tools/pkab_department_map.csv` confirmed (O1, 2026-12-23).
 - [x] The 2,030 marketlists that were sent but never confirmed stay open (O5, decided 2026-12-23).
 - [ ] Run on `RUKUN` after a backup, with a fresh dump taken at cut-over.
 
 ### Phase 4 — Cut-over
 - [x] Runbook: [PKAB_CUTOVER.md](PKAB_CUTOVER.md).
-- [ ] Preparation (section 1 of the runbook): department map, mail server, roles, vendors, accounts.
+- [ ] Preparation (section 1 of the runbook): mail server, roles, vendors, accounts.
 - [ ] Training; old application read-only; import with a fresh dump; links updated. One import, no delta: a second run
   does not update records.
 
@@ -541,7 +541,7 @@ QA per `AGENTS.md`: `-i pkab,pkab_marketlist --test-tags /pkab,/pkab_marketlist,
 | # | Question | Recommendation |
 | --- | --- | --- |
 | O14 | Which of the 141 sites are still in use? | Closed 2026-12-21: sites are removed; the division is the cost tag. |
-| O1 | Old RSS departments and marketlist sites → Odoo departments | Proposed in `tools/pkab_department_map.csv` (31 rows); the business confirms each row. |
+| O1 | Old RSS departments and marketlist sites → Odoo departments | **Decided 2026-12-23:** `tools/pkab_department_map.csv` (31 rows), confirmed. |
 | O3 | Users in several departments | Main department only (R4). |
 | O5 | 2,030 RSS marketlists sent but never confirmed (since 2023-12) | **Decided 2026-12-23:** keep them open, imported as `buying`. They have no purchase order, so they close only after an RFQ and its receipt. |
 | O6 | Import all history? | Yes, without fake POs or stock moves. |
