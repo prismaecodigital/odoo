@@ -50,6 +50,9 @@ class PkabRequest(models.Model):
     reject_reason = fields.Text(string="Reject Reason", copy=False)
     line_ids = fields.One2many("pkab.request.line", "request_id", string="Items", copy=True)
     history_ids = fields.One2many("pkab.status.history", "request_id", string="Stage History", readonly=True)
+    legacy_code = fields.Char(
+        string="Legacy Number", readonly=True, copy=False, index=True,
+        help="Number of the request in the former PKAB application.")
     purchase_order_ids = fields.Many2many(
         "purchase.order", string="RFQs / Orders", compute="_compute_purchase_order_ids", compute_sudo=True)
 

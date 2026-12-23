@@ -1,3 +1,5 @@
+from freezegun import freeze_time
+
 from odoo.exceptions import UserError
 from odoo.tests import Form, tagged
 from odoo.tests.common import TransactionCase
@@ -70,6 +72,14 @@ class TestPkabRequest(TransactionCase):
         self.assertTrue(second.name.startswith("OTH/"))
         self.assertTrue(first.name.endswith("/001"), first.name)
         self.assertTrue(second.name.endswith("/001"), second.name)
+
+    def test_number_counter_restarts_every_month(self):
+        with freeze_time("2027-01-15"):
+            self.assertEqual(self.division._pkab_next_name(), "TDV/2701/001")
+            self.assertEqual(self.division._pkab_next_name(), "TDV/2701/002")
+        with freeze_time("2027-02-01"):
+            self.assertEqual(self.division._pkab_next_name(), "TDV/2702/001")
+            self.assertEqual(self.division._pkab_next_name("marketlist"), "TDV/ML/2702/001")
 
     def test_no_code_no_request(self):
         no_code = self.env["hr.department"].create({"name": "No Code", "company_id": self.company.id})

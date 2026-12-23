@@ -32,6 +32,13 @@ class PkabRequestLine(models.Model):
     qty_received = fields.Float(
         string="Received", digits="Product Unit", compute="_compute_qty_received", store=True, compute_sudo=True)
 
+    legacy_quantity = fields.Char(
+        string="Legacy Quantity", readonly=True, copy=False,
+        help="Quantity and unit as typed in the former PKAB application.")
+    legacy_received_qty = fields.Float(
+        string="Legacy Received", digits="Product Unit", readonly=True, copy=False)
+    legacy_received_date = fields.Date(string="Legacy Received On", readonly=True, copy=False)
+
     @api.depends("purchase_line_ids.qty_received", "purchase_line_ids.product_qty")
     def _compute_qty_received(self):
         for line in self:

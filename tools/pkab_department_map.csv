@@ -1,0 +1,32 @@
+kind,legacy_id,legacy_name,requests,odoo_department,confirmed
+dept,24,Wellnes,1309,Senior Living / Senior Care,no
+dept,38,Resident Service,1268,Senior Living / Residence,no
+dept,23,Product & Senior Program,723,Senior Living / Activity,no
+dept,25,Sales,72,Senior Living / Marketing,no
+dept,71,RUKUN Group Home,65,Senior Living / Residence,no
+dept,27,Marketing,59,Corporate / Marketing,no
+dept,57,Home Care,44,Senior Living / Senior Care,no
+dept,56,RRO The Villas,30,Senior Living / Residence,no
+dept,61,RSD - F&B Services,29,Senior Living / Operation,no
+dept,60,RSD - Room Division,20,Senior Living / Operation,no
+dept,64,RSD - Engineering,8,Senior Living / Operation,no
+dept,65,R&D Rukun,4,Corporate / Brand & Development,no
+dept,67,Admin & general CUC,4,Corporate / Relation & Support,no
+site,38,Kitchen RUKUN Hotel,544,Senior Living / Operation,no
+site,37,Kitchen RUKUN Senior,527,Senior Living / Operation,no
+site,39,Kitchen Senior Care,510,Senior Living / Operation,no
+site,70,Kitchen Pastry Rukun,266,Senior Living / Operation,no
+site,43,Kitchen Alacarte RUKUN,238,Senior Living / Operation,no
+site,71,Kitchen Pastry SC,229,Senior Living / Operation,no
+site,72,Kitchen pastry Hotel,201,Senior Living / Operation,no
+site,4,Rukun Hotel,126,Senior Living / Operation,no
+site,5,Rukun Senior,77,Senior Living / Operation,no
+site,45,Pandawa Resto RUKUN,72,Senior Living / Operation,no
+site,74,Pastry Rukun Senior,35,Senior Living / Operation,no
+site,76,Pastry Rukun Hotel,25,Senior Living / Operation,no
+site,75,Pastry Rukun Senior Care,20,Senior Living / Operation,no
+site,44,FB Alacarte RUKUN,18,Senior Living / Operation,no
+site,63,Corporate,17,Corporate,no
+site,2,Senior Care,10,Senior Living / Senior Care,no
+site,59,Activity Senior Care,5,Senior Living / Activity,no
+site,41,HK RUKUN Hotel,1,Senior Living / Operation,no

@@ -1,6 +1,6 @@
 {
     "name": "PKAB - Purchase Requests (Items)",
-    "version": "20.0.1.2.0",
+    "version": "20.0.1.3.0",
     "category": "Purchases",
     "summary": "Items purchase requests with leader approval, funding, buying and receiving",
     "author": "Internal",

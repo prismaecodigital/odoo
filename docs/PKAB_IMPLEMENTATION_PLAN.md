@@ -188,8 +188,8 @@ Other ready-built addons:
 
 | # | `dana` rule | How PKAB applies it |
 | --- | --- | --- |
-| R1 | Division = top-level `hr.department`; departments are its children | Each BU is a division in `PT RUKUN Sahabat Senior`; requests get `department_id` + stored `division_id` |
-| R2 | Module-prefixed code on divisions only (`dana_code`) | `hr.department.pkab_code` (BU code). `dana` unchanged |
+| R1 | Division = top-level `hr.department`; departments are its children | Divisions of `PT RUKUN Sahabat Senior` (Corporate, Senior Living), shared with `dana`; requests get `department_id` + stored `division_id`. BUs are not divisions (3.12) |
+| R2 | Module-prefixed code on divisions only (`dana_code`) | `hr.department.pkab_code` (same codes as `dana`: `RSS`, `RSL`). `dana` unchanged |
 | R3 | `<division code>/YYMM/NNN`, one sequence per division, monthly | Override `purchase.request` naming: `<pkab_code>/YYMM/NNN` (PKAB) and `<pkab_code>/ML/YYMM/NNN` (Marketlist). Imported records keep legacy codes |
 | R4 | Requester's department from `hr.employee` | Same, on `requested_by` |
 | R5 | Approvers computed and stored on the document; recomputed on department changes | `approver_leader_id`, `approver_division_head_id` on `purchase.request` |
@@ -231,8 +231,8 @@ finer source steps; `state` stays OCA's so RFQ/receipt logic works unchanged):
 
 | PKAB | Odoo |
 | --- | --- |
-| BU | Division (`hr.department`, `pkab_code`) |
-| Dept | Child `hr.department` |
+| BU | `res.company`; only `RSS` is used (3.12) |
+| Dept | Existing `hr.department` (map in section 4) |
 | Site | Not modelled (2026-12-21). The division is the cost tag; the warehouse is one general `stock.warehouse` |
 | PKAB item (free text: name, brand, spec) | `purchase.request.line`: `name`, `specifications`, `pkab_brand`; `product_id` = one non-storable generic product (`PKAB non-stock item`) per UoM category, used only on the RFQ line; the free text is the line name |
 | Marketlist item + category | Stock product (`product.product`) from the stock product list; marketlist lines pick from it. PKAB does not create products |
@@ -340,7 +340,7 @@ What this install brought to `RUKUN`:
 
 ### 3.10 Build status (2026-12-22)
 
-Built in `addons/custom/pkab` (version `20.0.1.2.0`, merged in PR #18 and installed on RUKUN). Tests: 23 green on
+Built in `addons/custom/pkab` (version `20.0.1.3.0`, installed on RUKUN). Tests: 24 green on
 a fresh `qa_pkab` install (includes the O15 accounting tests).
 
 - `pkab.request` (`request_type` `item_request` / `marketlist`) with stages
@@ -416,27 +416,46 @@ Open decisions for accounting:
 | O16 | Marketlist items used by divisions: issue to division, or book cost at receipt? | **Decided:** issue to division with cost to the division's COGS. Built in `pkab_marketlist` 20.0.1.1.0 (tested): one outgoing transfer per issue to the division's location, analytic = division. |
 | O17 | Should an item request be able to create a `dana` cash request? | No for now; purchases are on account. |
 
+### 3.12 Business units (decision 2026-12-23)
+
+A BU of the old application is a **company**, and Odoo already handles several companies. The BU list in
+section 2 only describes the old application. The other BUs are out of scope: no divisions, no companies and
+no records are created for them. Only BU `RSS` is migrated, into the existing company
+`PT RUKUN Sahabat Senior`.
+
 ---
 
 ## 4. Data migration (`tools/import_pkab.py`)
 
-Load `backup_pkab.sql` into a throwaway MySQL container, export to CSV, run in `odoo shell`
-(`csv` only). Idempotent via `legacy_id` / XML ids `pkab_import.<table>_<id>`.
+Script for `odoo shell`; it reads the SQL dump directly, so no MySQL server is needed. Usage is in the header of
+the file. It rolls back unless `PKAB_IMPORT_COMMIT=1`. It can be repeated: records already imported are
+skipped (external ids `pkab_import.<table>_<id>`).
 
-1. BUs → divisions (`RSS` → Corporate / Senior Living per mapping, O1; others new, `pkab_code`).
-2. Depts → child departments; managers from the Dept Head role.
-3. Sites → not imported (no site model; the division is the cost tag).
-4. Users → `res.users` + `hr.employee` in the main department; groups from roles; passwords not
-   migrated (bcrypt not accepted by Odoo).
-5. Units → `uom.uom`; split `"22 pcs"` quantities.
-6. Categories + 568 marketlist items → stock `product.category` + `product.product` (stock module, not PKAB).
-7. PKABs → `pkab.request` (`request_type='item_request'`, new code `<pkab_code>/YYMM/NNN` as `name`, legacy code in `legacy_code`, `stage` from 3.3), lines without product (free text), history rows. Context:
-   `pkab_import=True, mail_notrack=True, mail_create_nolog=True, tracking_disable=True`.
-8. Marketlists → `pkab.request` (`request_type='marketlist'`), 159k lines in batches of 1,000.
-   Historical received qty/date go to legacy fields on the line (no fake stock moves or POs).
-9. Open documents only: create `om_approval` requests for `to_approve` ones; RFQs are made by
-   purchasing after go-live.
-10. Report: counts vs Section 2.4, skipped rows.
+1. BU `RSS` only (3.12): 3,635 item requests and 2,921 marketlists.
+2. Departments → existing Odoo departments, through `tools/pkab_department_map.csv`. Marketlists have no
+   department in the dump, so their **site** is mapped. A commit outside a `qa_` database is refused until every
+   row of the map says `confirmed = yes`.
+3. Sites → no site model. The site name is kept in the purpose text of the marketlist.
+4. Users → only people named on RSS records (34). Matched on e-mail or user name; the others are created
+   **archived**, with the PKAB group of their old role and no password. Nobody gains access by the import.
+5. Units → core `uom` where it exists, otherwise a unit of its own (Pack, Botol, Ikat, ...). The typed quantity and
+   unit stay in `legacy_quantity`.
+6. Marketlist items used by RSS → storable products under the product category `Marketlist`.
+7. Item requests and marketlists → `pkab.request`: new number `<pkab_code>/[ML/]YYMM/NNN` by month of creation, old
+   number in `legacy_code`, stage history kept with its users and dates. No purchase orders or stock moves.
+8. Lines without a quantity cannot be lines in Odoo; they are kept as text in the purpose.
+9. Requests waiting for the department head get a live `om_approval` request.
+10. The run ends with a check of the dump against Odoo: records, stages, lines.
+
+| Old status | Items | Marketlist |
+| --- | --- | --- |
+| `leader_acc` | `leader` | — |
+| `purchasing_acc_1` / `purchasing_ml_1` | `fpbd` | `fpbd` |
+| `purchasing_acc_2` | `funding` | — |
+| `purchasing_acc_3` / `purchasing_ml_2` | `buying` | `buying` |
+| `user_acc` (goods sent, receipt not confirmed) | `receiving` | `buying` |
+| `selesai` | `done` | `done` |
+| `cancel` | `rejected` | `rejected` |
 
 ---
 
@@ -468,7 +487,10 @@ Status as of 2026-12-22. Details in 3.10.
 - [x] Tests (18 green) and QA run on `RUKUN`.
 
 ### Phase 3 — Data migration
-- [ ] Script (`tools/import_pkab.py`) not started. Dry run on a throwaway DB; reconcile with Section 2.4; run on `RUKUN` after backup.
+- [x] Script `tools/import_pkab.py`, RSS only; dry run on a copy of RUKUN reconciles with the dump (2026-12-23).
+- [ ] Business confirms `tools/pkab_department_map.csv` (O1).
+- [x] The 2,030 marketlists that were sent but never confirmed stay open (O5, decided 2026-12-23).
+- [ ] Run on `RUKUN` after a backup, with a fresh dump taken at cut-over.
 
 ### Phase 4 — Cut-over
 - [ ] Training; Laravel read-only; delta import; links updated.
@@ -514,9 +536,9 @@ QA per `AGENTS.md`: `-i pkab,pkab_marketlist --test-tags /pkab,/pkab_marketlist,
 | # | Question | Recommendation |
 | --- | --- | --- |
 | O14 | Which of the 141 sites are still in use? | Closed 2026-12-21: sites are removed; the division is the cost tag. |
-| O1 | RSS departments: Corporate vs Senior Living | Mapping table from the business. |
+| O1 | Old RSS departments and marketlist sites → Odoo departments | Proposed in `tools/pkab_department_map.csv` (31 rows); the business confirms each row. |
 | O3 | Users in several departments | Main department only (R4). |
-| O5 | 7,894 marketlists never closed | Import as-is; optional auto-close cron. |
+| O5 | 2,030 RSS marketlists sent but never confirmed (since 2023-12) | **Decided 2026-12-23:** keep them open, imported as `buying`. They have no purchase order, so they close only after an RFQ and its receipt. |
 | O6 | Import all history? | Yes, without fake POs or stock moves. |
 | O7 | Vendors, prices, vendor bills | Now native through `purchase`; set up vendors and buyers before go-live. |
 | O8 | Link `funding` stage to a `dana` cash request? | Later bridge. |

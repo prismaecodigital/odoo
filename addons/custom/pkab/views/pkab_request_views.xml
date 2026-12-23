@@ -7,6 +7,7 @@
         <field name="arch" type="xml">
             <list string="Item Requests" decoration-muted="stage in ('done', 'rejected')">
                 <field name="name"/>
+                <field name="legacy_code" optional="hide"/>
                 <field name="request_date"/>
                 <field name="requester_id"/>
                 <field name="department_id"/>
@@ -56,6 +57,7 @@
                         </group>
                         <group>
                             <field name="request_date"/>
+                            <field name="legacy_code" invisible="not legacy_code"/>
                             <field name="partner_id" groups="pkab.group_pkab_purchasing"/>
                             <field name="reject_reason" invisible="stage not in ('fpbd', 'funding', 'rejected')"/>
                         </group>
@@ -76,6 +78,9 @@
                                     <field name="unit_price" groups="pkab.group_pkab_purchasing"/>
                                     <field name="accounting_treatment" groups="account.group_account_manager"/>
                                     <field name="qty_received"/>
+                                    <field name="legacy_quantity" optional="hide"/>
+                                    <field name="legacy_received_qty" optional="hide"/>
+                                    <field name="legacy_received_date" optional="hide"/>
                                 </list>
                             </field>
                         </page>
@@ -104,7 +109,7 @@
         <field name="model">pkab.request</field>
         <field name="arch" type="xml">
             <search string="Item Requests">
-                <field name="name"/>
+                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('legacy_code', 'ilike', self)]"/>
                 <field name="requester_id"/>
                 <field name="department_id"/>
                 <field name="division_id"/>
