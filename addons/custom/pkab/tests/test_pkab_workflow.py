@@ -132,6 +132,28 @@ class TestPkabWorkflow(PkabCase):
         order._create_update_date_activity([(line, line.date_planned + timedelta(days=2))])
         self.assertFalse(order.activity_ids)
 
+    # Closing imported requests ----------------------------------------
+
+    def test_purchasing_closes_imported_requests_without_receipt(self):
+        requests = self._new_request() | self._new_request()
+        requests.sudo().write({"legacy_code": "OLD", "stage": "buying"})
+        with self.assertRaises(UserError):
+            requests[0].with_user(self.requester).action_close_imported()
+        requests.with_user(self.purchaser).action_close_imported()
+        self.assertEqual(requests.mapped("stage"), ["done", "done"])
+        self.assertFalse(requests.sudo().purchase_order_ids)
+        self.assertEqual(requests[0].sudo().history_ids[-1:].user_id, self.purchaser)
+
+    def test_close_without_receipt_is_for_imported_requests_only(self):
+        new, ordered = self._new_request(), self._new_request()
+        (new | ordered).sudo().stage = "buying"
+        ordered.sudo().write({"legacy_code": "OLD", "partner_id": self.vendor.id})
+        ordered.with_user(self.purchaser).action_create_rfq()
+        for request in (new, ordered):
+            with self.assertRaises(UserError):
+                request.with_user(self.purchaser).action_close_imported()
+            self.assertEqual(request.stage, "buying")
+
     # Automatic closing ------------------------------------------------
 
     def test_unconfirmed_receipt_closes_after_three_days(self):

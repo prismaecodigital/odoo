@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from dateutil.relativedelta import relativedelta
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
@@ -90,6 +94,33 @@ class HrDepartment(models.Model):
         elif sequence.prefix != prefix or sequence.padding != 3:
             sequence.write({"prefix": prefix, "padding": 3})
         return sequence
+
+    def _dana_next_request_name(self, day):
+        """Next number for a request dated `day`. Odoo opens yearly ranges on its own, so the range of the
+        month is opened here. It continues after the numbers the month already has."""
+        self.ensure_one()
+        sequence = self._dana_request_sequence()
+        Range = self.env["ir.sequence.date_range"].sudo()
+        first = day.replace(day=1)
+        last = first + relativedelta(months=1, days=-1)
+        overlapping = Range.search([
+            ("sequence_id", "=", sequence.id), ("date_from", "<=", last), ("date_to", ">=", first)])
+        if not (len(overlapping) == 1 and overlapping.date_from == first and overlapping.date_to == last):
+            for current in overlapping:
+                if current.date_from < first:
+                    current.date_to = first - timedelta(days=1)
+                elif current.date_to > last:
+                    current.date_from = last + timedelta(days=1)
+                else:
+                    current.unlink()
+            prefix = f"{self.dana_code}/{day:%y%m}/"
+            names = self.env["dana.request"].sudo().with_context(active_test=False).search([
+                ("name", "=like", f"{prefix}%"), ("company_id", "=", self.company_id.id)]).mapped("name")
+            numbers = [int(name[len(prefix):]) for name in names if name[len(prefix):].isdigit()]
+            # number_next is ignored on creation; number_next_actual sets the counter
+            Range.create({"sequence_id": sequence.id, "date_from": first, "date_to": last,
+                          "number_next_actual": max(numbers, default=0) + 1})
+        return sequence.next_by_id(sequence_date=day)
 
     @api.model
     def _dana_accessible_departments(self):

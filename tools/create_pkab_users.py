@@ -7,8 +7,10 @@ Run it BEFORE tools/import_pkab.py: the import links old requests to users with 
 
 Reads private/pkab_people.csv (personal data, never in git) and handles only the rows with `access` = yes.
 Per person: a user with the PKAB role and without a password, linked to an employee in the department.
-No e-mail is sent; set the passwords or send the invitations from Settings > Users afterwards.
+No invitation is sent (Odoo only tells the old address of an existing user that it was replaced); set the passwords or send the invitations from Settings > Users afterwards.
 Existing users keep what they have and only gain the PKAB role.
+The column `existing_login` names the user a person already has: that user gets the real e-mail address, so the
+import finds it, and the PKAB role.
 The column `head_of` (department paths separated by ';') makes the person the manager of those departments.
 `dana` sends its cash request approvals to the same manager, so a head also gets the `dana` Department Head role.
 Without PKAB_USERS_COMMIT=1 everything is
@@ -74,6 +76,9 @@ class Creator:
                 problems.append(f"{email}: no name")
             if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
                 problems.append(f"{row['name']}: '{email}' is not an e-mail address")
+            login = row.get("existing_login")
+            if login and not self.env["res.users"].search_count([("login", "=", login)]):
+                problems.append(f"{row['name']}: no active user with the login '{login}'")
             if email in seen:
                 problems.append(f"{email}: listed twice")
             seen.add(email)
@@ -98,13 +103,16 @@ class Creator:
         Users = self.env["res.users"].with_context(active_test=False)
         email, role = row["old_email"].lower(), row["suggested_pkab_role"].lower()
         department, group = self.department(row["suggested_department"]), self.env.ref(ROLES[role])
-        user = Users.search([("login", "=ilike", email)], limit=1)
+        user = Users.search([("login", "=ilike", row.get("existing_login") or email)], limit=1)
         if user and not user.active:
             print(f"SKIP {row['name']}: an archived user with this login exists. Activate it by hand if intended")
             return
         action = "kept" if user else "created"
         if user:
             user.group_ids = [(4, group.id)]
+            if row.get("existing_login") and user.email != email:
+                user.email = email
+                action = f"{user.login} kept, e-mail address set"
         else:
             user = Users.create({
                 "name": row["name"], "login": email, "email": email, "company_id": self.company.id,

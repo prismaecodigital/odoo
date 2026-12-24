@@ -195,7 +195,7 @@ class Importer:
         return department
 
     def map_users(self, items, marketlists):
-        """Match by e-mail or user name; the others are created archived, only to keep the history."""
+        """Match by login or e-mail, then by the old user name; the others are created archived, only to keep the history."""
         Users = self.env["res.users"].with_context(active_test=False)
         requests = {r["id"] for r in items}
         needed = {r["user_id"] for r in items + marketlists}
@@ -211,8 +211,9 @@ class Importer:
             name, email = f"users_{row['id']}", row["email"].strip().lower()
             user = Users.browse(self.known.get(name, []))
             if not user:
-                user = Users.search([
-                    "|", ("login", "=ilike", email), ("login", "=ilike", row["username"].strip())], limit=1)
+                user = (Users.search([("login", "=ilike", email)], limit=1)
+                        or Users.search([("email", "=ilike", email)], limit=1)
+                        or Users.search([("login", "=ilike", row["username"].strip())], limit=1))
                 self.count["users matched" if user else "users created (archived)"] += 1
             if not user:
                 groups = {ROLE_GROUPS[r] for r in user_roles[row["id"]] if r in ROLE_GROUPS}

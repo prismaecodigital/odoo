@@ -84,6 +84,17 @@ class TestPkabRequest(PkabCase):
             self.assertEqual(self.division._pkab_next_name(), "TDV/2702/001")
             self.assertEqual(self.division._pkab_next_name("marketlist"), "TDV/ML/2702/001")
 
+    def test_yearly_counter_from_before_continues(self):
+        self.division._pkab_ensure_sequences()
+        self.env["ir.sequence.date_range"].create({
+            "sequence_id": self.division.pkab_sequence_id.id, "date_from": "2027-01-01",
+            "date_to": "2027-12-31", "number_next_actual": 8})
+        with freeze_time("2027-06-15"):
+            self.assertEqual(self.division._pkab_next_name(), "TDV/2706/008")
+            self.assertEqual(self.division._pkab_next_name(), "TDV/2706/009")
+        with freeze_time("2027-07-01"):
+            self.assertEqual(self.division._pkab_next_name(), "TDV/2707/001")
+
     def test_no_code_no_request(self):
         no_code = self.env["hr.department"].create({"name": "No Code", "company_id": self.company.id})
         with self.assertRaises(UserError):

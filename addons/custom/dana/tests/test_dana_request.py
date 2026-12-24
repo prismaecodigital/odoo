@@ -791,6 +791,33 @@ class TestDanaRequest(TransactionCase):
         self.assertEqual(first.name, f"{code}/{period}/001")
         self.assertEqual(second.name, f"{code}/{period}/002")
 
+    def test_request_number_restarts_every_month(self):
+        code = self._create_request().division_id.dana_code
+        names = []
+        for day in ("2027-01-10", "2027-01-20", "2027-02-05", "2027-01-25"):
+            request = self._create_request()
+            request.sudo().request_date = day
+            request._assign_request_name()
+            names.append(request.name)
+        self.assertEqual(names, [f"{code}/2701/001", f"{code}/2701/002", f"{code}/2702/001", f"{code}/2701/003"])
+
+    def test_yearly_counter_from_before_continues_without_duplicates(self):
+        first = self._create_request()
+        division = first.division_id
+        sequence = division._dana_request_sequence()
+        sequence.date_range_ids.unlink()
+        self.env["ir.sequence.date_range"].create({
+            "sequence_id": sequence.id, "date_from": "2027-01-01", "date_to": "2027-12-31",
+            "number_next_actual": 8})
+        first.sudo().name = f"{division.dana_code}/2706/007"
+        names = []
+        for day in ("2027-03-10", "2027-06-15", "2027-07-01"):
+            request = self._create_request()
+            request.sudo().request_date = day
+            request._assign_request_name()
+            names.append(request.name.split("/", 1)[1])
+        self.assertEqual(names, ["2703/001", "2706/008", "2707/001"])
+
     def test_missing_dana_code_blocks_request(self):
         self.division.dana_code = False
         with self.assertRaises(UserError):

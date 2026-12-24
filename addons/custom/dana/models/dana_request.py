@@ -447,8 +447,8 @@ class DanaRequest(models.Model):
         for request in self:
             if not request.division_id:
                 raise UserError(_("The requester needs a department in a division before a request can be numbered."))
-            sequence = request.division_id._dana_request_sequence()
-            request.sudo().name = sequence.next_by_id(sequence_date=request.request_date)
+            request.sudo().name = request.division_id._dana_next_request_name(
+                request.request_date or fields.Date.context_today(request))
 
     def _compute_is_dana_finance(self):
         is_finance = self._is_dana_finance_user()
