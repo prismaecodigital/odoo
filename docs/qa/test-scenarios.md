@@ -174,6 +174,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-24 | `tools/create_pkab_users.py` (users and employees for the people of the former application) | pass on a neutralized copy of RUKUN with 17 people: dry run changed nothing; commit created 17 users and 17 employees without passwords or mails; second run created nothing; the RSS import then matched all 17 (5,265 requests) and archived the other 17. With `head_of`: 5 department managers set, a new PKAB request and a new `dana` cash request went to the new head, who could approve them, then to the division head (`dana`); second run changed nothing | not run on RUKUN |
 
 ## Entry template
+| 2026-12-24 | `tools/create_pkab_users.py` with `existing_login`, `tools/import_pkab.py` matching on e-mail too | pass on a neutralized copy of RUKUN with the real list: 16 users created, 1 existing user kept with its e-mail address set, 5 department managers set; second run changed nothing; the import then matched all 17 and its totals equal the dump; the 6 requests waiting for approval went to the new heads | not run on RUKUN |
 
 Copy this block when a bug is found:
 
