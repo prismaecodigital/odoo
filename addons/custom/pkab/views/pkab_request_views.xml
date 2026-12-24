@@ -6,6 +6,11 @@
         <field name="model">pkab.request</field>
         <field name="arch" type="xml">
             <list string="Item Requests" decoration-muted="stage in ('done', 'rejected')">
+                <header>
+                    <button name="action_close_imported" type="object" string="Close without Receipt"
+                            groups="pkab.group_pkab_purchasing"
+                            confirm="Close the selected requests without a receipt? Do this only for goods that arrived before the change to Odoo."/>
+                </header>
                 <field name="name"/>
                 <field name="legacy_code" optional="hide"/>
                 <field name="request_date"/>
@@ -38,6 +43,9 @@
                             groups="pkab.group_pkab_purchasing" invisible="stage not in ('fpbd', 'funding')"/>
                     <button name="action_create_rfq" type="object" string="Create RFQ"
                             class="btn-primary" groups="pkab.group_pkab_purchasing" invisible="stage != 'buying'"/>
+                    <button name="action_close_imported" type="object" string="Close without Receipt"
+                            groups="pkab.group_pkab_purchasing" invisible="stage != 'buying' or not legacy_code"
+                            confirm="Close this request without a receipt? Do this only for goods that arrived before the change to Odoo."/>
                     <button name="action_confirm_received" type="object" string="Confirm Receipt"
                             class="btn-primary" invisible="stage != 'receiving'"/>
                     <field name="stage" widget="statusbar"
@@ -121,6 +129,8 @@
                 <filter string="Open" name="open" domain="[('stage', 'not in', ('done', 'rejected'))]"/>
                 <filter string="Waiting for Me" name="waiting_me"
                         domain="[('stage', '=', 'leader'), ('approver_leader_id', '=', uid)]"/>
+                <filter string="Imported and Not Received" name="imported_open"
+                        domain="[('legacy_code', '!=', False), ('stage', '=', 'buying')]"/>
                 <filter string="Done or Rejected" name="closed" domain="[('stage', 'in', ('done', 'rejected'))]"/>
                 <group>
                     <filter string="Stage" name="group_stage" context="{'group_by': 'stage'}"/>

@@ -348,6 +348,21 @@ class PkabRequest(models.Model):
         for request in self:
             request._set_stage("done", _("Receipt confirmed by %s.", self.env.user.name))
 
+    def action_close_imported(self):
+        """Close requests of the former application whose goods arrived before the change to Odoo. No receipt
+        is made, so the stock is not counted a second time. Works on a selection in the list."""
+        self._ensure_purchasing()
+        for request in self:
+            if not request.legacy_code:
+                raise UserError(_("%s was not imported: close it with a receipt.", request.display_name))
+            request._ensure_stage("buying")
+            orders = request.sudo().line_ids.purchase_line_ids.order_id
+            if orders.filtered(lambda order: order.state != "cancel"):
+                raise UserError(_("%s has a purchase order: receive it or cancel it first.", request.display_name))
+        for request in self:
+            request._set_stage("done", _("Closed without a receipt in Odoo by %s.", self.env.user.name))
+        return True
+
     @api.model
     def _cron_auto_complete(self):
         """Close the requests whose requester did not confirm the receipt in time."""

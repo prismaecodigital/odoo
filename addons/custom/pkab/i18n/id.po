@@ -758,3 +758,42 @@ msgstr "Menunggu dana. Purchasing akan memberi tahu Anda."
 #: code:addons/pkab/models/pkab_request.py:0
 msgid "no reason given"
 msgstr "tanpa alasan"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "%s was not imported: close it with a receipt."
+msgstr "%s bukan hasil impor: tutup dengan penerimaan barang."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "%s has a purchase order: receive it or cancel it first."
+msgstr "%s memiliki pesanan pembelian: terima atau batalkan dulu."
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Closed without a receipt in Odoo by %s."
+msgstr "Ditutup tanpa penerimaan di Odoo oleh %s."
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_list
+msgid "Close without Receipt"
+msgstr "Tutup tanpa Penerimaan"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_list
+msgid "Close the selected requests without a receipt? Do this only for goods that arrived before the change to Odoo."
+msgstr "Tutup permintaan yang dipilih tanpa penerimaan? Lakukan hanya untuk barang yang sudah tiba sebelum beralih ke Odoo."
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Close this request without a receipt? Do this only for goods that arrived before the change to Odoo."
+msgstr "Tutup permintaan ini tanpa penerimaan? Lakukan hanya untuk barang yang sudah tiba sebelum beralih ke Odoo."
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Imported and Not Received"
+msgstr "Hasil Impor dan Belum Diterima"

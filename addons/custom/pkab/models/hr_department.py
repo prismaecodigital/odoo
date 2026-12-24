@@ -89,5 +89,6 @@ class HrDepartment(models.Model):
             else:
                 current.date_to = last
                 return current
+        # number_next is ignored on creation; number_next_actual sets the counter
         return Range.create({
-            "sequence_id": sequence.id, "date_from": first, "date_to": last, "number_next": number})
+            "sequence_id": sequence.id, "date_from": first, "date_to": last, "number_next_actual": number})

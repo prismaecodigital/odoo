@@ -984,3 +984,42 @@ msgstr ""
 #: code:addons/pkab/models/pkab_request.py:0
 msgid "no reason given"
 msgstr ""
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "%s was not imported: close it with a receipt."
+msgstr ""
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "%s has a purchase order: receive it or cancel it first."
+msgstr ""
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request.py:0
+msgid "Closed without a receipt in Odoo by %s."
+msgstr ""
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_list
+msgid "Close without Receipt"
+msgstr ""
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_list
+msgid "Close the selected requests without a receipt? Do this only for goods that arrived before the change to Odoo."
+msgstr ""
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_form
+msgid "Close this request without a receipt? Do this only for goods that arrived before the change to Odoo."
+msgstr ""
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Imported and Not Received"
+msgstr ""

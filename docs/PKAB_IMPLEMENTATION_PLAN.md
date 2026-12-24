@@ -340,7 +340,7 @@ What this install brought to `RUKUN`:
 
 ### 3.10 Build status (2026-12-23)
 
-Built in `addons/custom/pkab` (version `20.0.1.4.1`, installed on RUKUN). Tests: 36 green on
+Built in `addons/custom/pkab` (version `20.0.1.5.0`, installed on RUKUN). Tests: 39 green on
 a fresh `qa_pkab` install (includes the O15 accounting tests).
 
 - `pkab.request` (`request_type` `item_request` / `marketlist`) with stages
@@ -470,7 +470,7 @@ Status as of 2026-12-23. Details in 3.10.
 - [x] `dana` tests with both PKAB addons installed: 75 green on a fresh database (`DANA-REG`, 2026-12-23).
 
 ### Phase 1 — `pkab`
-- [x] Manifest (`20.0.1.4.1`), groups, `ir.access.csv`, record rules.
+- [x] Manifest (`20.0.1.5.0`), groups, `ir.access.csv`, record rules.
 - [x] `hr.department` (`pkab_code`, sequences); analytic per division via `dana`; RFQ picking type from the warehouse.
 - [x] Stages, department-head approval and skip, `om_approval` flow, reject with reason, history.
 - [x] Activities for the next actor; Odoo mails each one, following the user's notification preference. They close when the stage moves on. The requester is told about a rejection. Needs an outgoing mail server.
@@ -479,7 +479,7 @@ Status as of 2026-12-23. Details in 3.10.
 - [x] Auto-complete cron: `receiving` for 3 days without confirmation → `done` (PKAB-T10).
 - [x] Indonesian labels (`i18n/id.po`) in both addons. `RUKUN` shows them once Indonesian is activated there.
 - [x] Accounting treatment per item (O15), tested.
-- [x] Views, menus, tests (36 green on `qa_pkab`), QA on `RUKUN` done.
+- [x] Views, menus, tests (39 green on `qa_pkab`), QA on `RUKUN` done.
 
 ### Phase 2 — `pkab_marketlist`
 - [x] Marketlist request type, stock products, numbering, `om_stock_barcode` receipt → `done` (hook on `stock.picking.button_validate`, C7).
@@ -543,7 +543,7 @@ QA per `AGENTS.md`: `-i pkab,pkab_marketlist --test-tags /pkab,/pkab_marketlist,
 | O14 | Which of the 141 sites are still in use? | Closed 2026-12-21: sites are removed; the division is the cost tag. |
 | O1 | Old RSS departments and marketlist sites → Odoo departments | **Decided 2026-12-23:** `tools/pkab_department_map.csv` (31 rows), confirmed. |
 | O3 | Users in several departments | Main department only (R4). |
-| O5 | 2,030 RSS marketlists sent but never confirmed (since 2023-12) | **Decided 2026-12-23:** keep them open, imported as `buying`. They have no purchase order, so they close only after an RFQ and its receipt. |
+| O5 | 2,030 RSS marketlists sent but never confirmed (since 2023-12) | **Decided 2026-12-23:** keep them open, imported as `buying`. They have no purchase order, so purchasing closes them by hand with "Close without Receipt" (one or many, `pkab` 20.0.1.5.0), without a stock move. |
 | O6 | Import all history? | Yes, without fake POs or stock moves. |
 | O7 | Vendors, prices, vendor bills | Now native through `purchase`; set up vendors and buyers before go-live. |
 | O8 | Link `funding` stage to a `dana` cash request? | Later bridge. |

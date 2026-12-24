@@ -70,8 +70,10 @@ Run in the project folder. `DUMP` is the full path of the new dump file.
 
 - **Open requests** of archived people need an active user: set the person's user active, or let purchasing finish
   the request. A receipt that is not confirmed closes after 3 days.
-- **Sent but unconfirmed marketlists** stay open in *Purchasing* (decision O5). They have no purchase order. Do not
-  create an RFQ for goods that already arrived: receiving them would count the stock a second time.
+- **Sent but unconfirmed marketlists** stay open in *Purchasing* (decision O5). Do not create an RFQ for goods that
+  already arrived: receiving them would count the stock a second time. Purchasing closes them instead: filter
+  *Imported and Not Received*, select one or many, *Close without Receipt*. This works only for imported requests
+  without a purchase order and makes no stock move.
 - **The import runs once.** A second run skips everything already imported and does not update it.
 
 ## 4. Going back
