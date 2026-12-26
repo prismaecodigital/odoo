@@ -453,6 +453,8 @@ msgstr "Pengaturan produk: aset jika produk memiliki jenis aset, selain itu beba
 #. module: pkab
 #: model:ir.model.fields.selection,name:pkab.selection__pkab_request__stage__buying
 #: model:res.groups,name:pkab.group_pkab_purchasing
+#: model:ir.actions.act_window,name:pkab.action_pkab_purchasing
+#: model:ir.ui.menu,name:pkab.menu_pkab_purchasing
 msgid "Purchasing"
 msgstr "Pembelian"
 
@@ -797,3 +799,30 @@ msgstr "Tutup permintaan ini tanpa penerimaan? Lakukan hanya untuk barang yang s
 #: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
 msgid "Imported and Not Received"
 msgstr "Hasil Impor dan Belum Diterima"
+
+#. module: pkab
+#: model:ir.actions.act_window,name:pkab.action_pkab_to_approve
+#: model:ir.ui.menu,name:pkab.menu_pkab_to_approve
+msgid "To Approve"
+msgstr "Perlu Disetujui"
+
+#. module: pkab
+#: model_terms:ir.ui.view,arch_db:pkab.view_pkab_request_search
+msgid "Without Imported Orders"
+msgstr "Tanpa Pesanan Hasil Impor"
+
+#. module: pkab
+#. odoo-python
+#: code:addons/pkab/models/pkab_request_line.py:0
+msgid "%s was submitted: only purchasing can change its items."
+msgstr "%s sudah diajukan: hanya bagian pembelian yang dapat mengubah itemnya."
+
+#. module: pkab
+#: model_terms:ir.actions.act_window,help:pkab.action_pkab_to_approve
+msgid "Nothing waits for your approval"
+msgstr "Tidak ada yang menunggu persetujuan Anda"
+
+#. module: pkab
+#: model_terms:ir.actions.act_window,help:pkab.action_pkab_purchasing
+msgid "Nothing waits for purchasing"
+msgstr "Tidak ada yang menunggu bagian pembelian"

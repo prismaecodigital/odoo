@@ -338,9 +338,9 @@ What this install brought to `RUKUN`:
 
 ---
 
-### 3.10 Build status (2026-12-23)
+### 3.10 Build status (2026-12-25)
 
-Built in `addons/custom/pkab` (version `20.0.1.5.0`, installed on RUKUN). Tests: 39 green on
+Built in `addons/custom/pkab` (version `20.0.1.6.0`, installed on RUKUN). Tests: 44 green on
 a fresh `qa_pkab` install (includes the O15 accounting tests).
 
 - `pkab.request` (`request_type` `item_request` / `marketlist`) with stages
@@ -360,10 +360,14 @@ a fresh `qa_pkab` install (includes the O15 accounting tests).
   fully received; the requester confirms → `done`.
 - Security: groups `pkab.group_pkab_user / leader / purchasing / manager`; record access in `ir.access.csv`.
 - Sites: removed (2026-12-21). The division is the cost tag.
+- Items are written by the requester in the draft only; after submission only purchasing changes them, until buying.
+- A cancelled order frees its items for a new RFQ. A receipt without backorder settles the missing rest, so the
+  request moves on.
+- Menus: Requests, Marketlists, To Approve (heads), Purchasing (review, funds and buying, both kinds), Marketlist Report.
 - Activities are created for the next actor (`_notify`) and mailed by Odoo; a daily job closes receipts not
   confirmed within 3 days.
 
-Marketlist (`addons/custom/pkab_marketlist`, version `20.0.1.3.1`, installed on RUKUN; 23 tests green):
+Marketlist (`addons/custom/pkab_marketlist`, version `20.0.1.4.0`, installed on RUKUN; 24 tests green):
 numbers `<pkab_code>/ML/YYMM/NNN`; no department head or funding stage; stock products only; purchasing
 reviews (`fpbd`), starts buying with a vendor (`buying`), and a receipt validated through `om_stock_barcode`
 closes it (`done`), with partial receipts staying open.
@@ -460,7 +464,7 @@ skipped (external ids `pkab_import.<table>_<id>`).
 
 ## 5. Phases and checklist
 
-Status as of 2026-12-23. Details in 3.10.
+Status as of 2026-12-25. Details in 3.10.
 
 ### Phase 0 — Infrastructure and spike (superseded)
 - [x] The OCA `purchase_request` path is dropped: PKAB uses its own `pkab.request` model (decision 2026-12-21). The OCA gate (O12) no longer applies.
@@ -470,7 +474,7 @@ Status as of 2026-12-23. Details in 3.10.
 - [x] `dana` tests with both PKAB addons installed: 75 green on a fresh database (`DANA-REG`, 2026-12-23).
 
 ### Phase 1 — `pkab`
-- [x] Manifest (`20.0.1.5.0`), groups, `ir.access.csv`, record rules.
+- [x] Manifest (`20.0.1.6.0`), groups, `ir.access.csv`, record rules.
 - [x] `hr.department` (`pkab_code`, sequences); analytic per division via `dana`; RFQ picking type from the warehouse.
 - [x] Stages, department-head approval and skip, `om_approval` flow, reject with reason, history.
 - [x] Activities for the next actor; Odoo mails each one, following the user's notification preference. They close when the stage moves on. The requester is told about a rejection. Needs an outgoing mail server.
@@ -479,14 +483,14 @@ Status as of 2026-12-23. Details in 3.10.
 - [x] Auto-complete cron: `receiving` for 3 days without confirmation → `done` (PKAB-T10).
 - [x] Indonesian labels (`i18n/id.po`) in both addons. `RUKUN` shows them once Indonesian is activated there.
 - [x] Accounting treatment per item (O15), tested.
-- [x] Views, menus, tests (39 green on `qa_pkab`), QA on `RUKUN` done.
+- [x] Views, menus, tests (44 green on `qa_pkab`), QA on `RUKUN` done.
 
 ### Phase 2 — `pkab_marketlist`
 - [x] Marketlist request type, stock products, numbering, `om_stock_barcode` receipt → `done` (hook on `stock.picking.button_validate`, C7).
 - [x] Issue to division with COGS and division analytic (O16), tested.
 - [x] Report wizard + QWeb PDF (ML-T05): period and division filters, rejected left out. Built 2026-12-22, `pkab_marketlist` 20.0.1.2.0.
 - [x] Auto-close (O5): not wanted; open marketlists stay open (2026-12-23).
-- [x] Tests (23 green) and QA run on `RUKUN`.
+- [x] Tests (24 green) and QA run on `RUKUN`.
 
 ### Phase 3 — Data migration
 - [x] Script `tools/import_pkab.py`, RSS only; dry run on a copy of RUKUN reconciles with the dump (2026-12-23).

@@ -3,9 +3,9 @@ access_pkab_request_user,PKAB request requester,pkab.request,pkab.group_pkab_use
 access_pkab_request_leader,PKAB request department head,pkab.request,pkab.group_pkab_leader,ru,"[('approver_leader_id', '=', user.id)]"
 access_pkab_request_purchasing,PKAB request purchasing,pkab.request,pkab.group_pkab_purchasing,ru,
 access_pkab_request_manager,PKAB request manager,pkab.request,pkab.group_pkab_manager,cru,
-access_pkab_line_user,PKAB line requester,pkab.request.line,pkab.group_pkab_user,cru,"[('request_id.requester_id', '=', user.id)]"
+access_pkab_line_user,PKAB line requester,pkab.request.line,pkab.group_pkab_user,crud,"[('request_id.requester_id', '=', user.id)]"
 access_pkab_line_leader,PKAB line department head,pkab.request.line,pkab.group_pkab_leader,r,"[('request_id.approver_leader_id', '=', user.id)]"
-access_pkab_line_purchasing,PKAB line purchasing,pkab.request.line,pkab.group_pkab_purchasing,cru,
+access_pkab_line_purchasing,PKAB line purchasing,pkab.request.line,pkab.group_pkab_purchasing,crud,
 access_pkab_line_manager,PKAB line manager,pkab.request.line,pkab.group_pkab_manager,cru,
 access_pkab_history_user,PKAB history requester,pkab.status.history,pkab.group_pkab_user,r,"[('request_id.requester_id', '=', user.id)]"
 access_pkab_history_leader,PKAB history department head,pkab.status.history,pkab.group_pkab_leader,r,"[('request_id.approver_leader_id', '=', user.id)]"

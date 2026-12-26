@@ -1,5 +1,5 @@
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 from odoo.tests.common import TransactionCase
 
 
@@ -141,3 +141,34 @@ class TestPkabMarketlist(TransactionCase):
         request = self._marketlist()
         with self.assertRaises((UserError, AccessError)):
             request.with_user(self.other).action_submit()
+
+    def test_requester_creates_a_marketlist_in_the_form(self):
+        Request = self.env["pkab.request"].with_user(self.requester).with_context(
+            default_request_type="marketlist")
+        with Form(Request, view="pkab.view_pkab_request_form") as form:
+            form.department_id = self.department
+            with form.line_ids.new() as line:
+                line.product_id = self.product
+                self.assertEqual(line.name, self.product.display_name)
+                self.assertEqual(line.uom_id, self.uom_unit)
+                line.product_qty = 2
+        request = form.record
+        self.assertEqual(request.request_type, "marketlist")
+        self.assertTrue(request.name.startswith("MLD/ML/"), request.name)
+        self.assertEqual(request.line_ids.product_id, self.product)
+
+    def test_marketlist_product_must_be_a_stock_product(self):
+        self.product.is_storable = False
+        with self.assertRaises(ValidationError):
+            self._marketlist()
+
+    def test_short_delivery_without_backorder_closes(self):
+        request = self._marketlist()
+        request.with_user(self.requester).action_submit()
+        self._buy(request)
+        picking = request.sudo().purchase_order_ids.picking_ids
+        picking.move_ids.quantity = 1
+        dialog = picking.button_validate()
+        self.env[dialog["res_model"]].with_context(dialog["context"]).create({}).process_cancel_backorder()
+        self.assertEqual(request.stage, "done")
+        self.assertEqual(request.line_ids.to_issue_qty, 1)

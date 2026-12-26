@@ -7,5 +7,10 @@
     <menuitem id="menu_pkab_request" name="Requests" parent="menu_pkab_root"
               action="action_pkab_request" sequence="10"/>
 
+    <menuitem id="menu_pkab_to_approve" name="To Approve" parent="menu_pkab_root"
+              action="action_pkab_to_approve" groups="pkab.group_pkab_leader" sequence="24"/>
+
+    <menuitem id="menu_pkab_purchasing" name="Purchasing" parent="menu_pkab_root"
+              action="action_pkab_purchasing" groups="pkab.group_pkab_purchasing" sequence="26"/>
 
 </odoo>

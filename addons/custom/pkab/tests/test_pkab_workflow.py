@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 
 from odoo.addons.pkab.tests.test_pkab_request import PkabCase
 
@@ -81,6 +81,82 @@ class TestPkabWorkflow(PkabCase):
         for user, vals in ((self.leader, {"description": "x"}), (self.purchaser, {"partner_id": False})):
             with self.assertRaises(UserError):
                 request.with_user(user).write(vals)
+
+    def test_requester_edits_items_in_the_draft_only(self):
+        request = self._new_request()
+        line = request.line_ids.with_user(self.requester)
+        line.product_qty = 3
+        request.with_user(self.requester).action_submit()
+        new = {"request_id": request.id, "name": "Late", "product_qty": 1, "uom_id": self.uom_unit.id}
+        for step in ("leader", "fpbd"):
+            self.assertEqual(request.stage, step)
+            with self.assertRaises(UserError):
+                line.product_qty = 50
+            with self.assertRaises(UserError):
+                line.create(new)
+            with self.assertRaises(UserError):
+                line.unlink()
+            if step == "leader":
+                request.with_user(self.leader).action_approve_leader()
+        line.with_user(self.purchaser).product_qty = 4
+        self.assertEqual(line.product_qty, 4)
+
+    def test_requester_deletes_a_draft_item(self):
+        request = self._new_request(lines=2)
+        with Form(request.with_user(self.requester)) as form:
+            form.line_ids.remove(0)
+        self.assertEqual(len(request.line_ids), 1)
+
+    def test_duplicate_starts_as_a_draft(self):
+        request = self._new_request()
+        request.sudo().request_date = "2026-01-15"
+        request.with_user(self.requester).action_submit()
+        copy = request.with_user(self.requester).copy()
+        self.assertEqual(copy.stage, "draft")
+        self.assertNotEqual(copy.name, request.name)
+        self.assertEqual(copy.request_date, fields.Date.context_today(copy))
+        self.assertEqual(copy.line_ids.name, request.line_ids.name)
+        self.assertEqual(copy.history_ids.mapped("to_stage"), ["draft"])
+
+    # Orders that do not go as planned ---------------------------------
+
+    def _ordered(self):
+        request = self._new_request(user=self.leader, lines=2)
+        request.with_user(self.leader).action_submit()
+        purchasing = request.with_user(self.purchaser)
+        purchasing.partner_id = self.vendor
+        purchasing.action_to_funding()
+        purchasing.action_to_buying()
+        purchasing.action_create_rfq()
+        return request
+
+    def test_cancelled_order_can_be_ordered_again(self):
+        request = self._ordered()
+        first = request.sudo().purchase_order_ids
+        with self.assertRaises(UserError):
+            request.with_user(self.purchaser).action_create_rfq()
+        first.button_cancel()
+        request.with_user(self.purchaser).action_create_rfq()
+        second = request.sudo().purchase_order_ids - first
+        self.assertEqual(len(second.order_line), 2)
+        self._receive_all(second)
+        self.assertEqual(request.stage, "receiving")
+
+    def _receive_all(self, order):
+        for move in order.picking_ids.move_ids:
+            move.quantity = move.product_uom_qty
+        order.picking_ids.button_validate()
+
+    def test_short_delivery_without_backorder_moves_on(self):
+        request = self._ordered()
+        picking = request.sudo().purchase_order_ids.picking_ids
+        picking.move_ids[0].quantity = 1
+        picking.move_ids[1].quantity = 0
+        dialog = picking.button_validate()
+        self.assertEqual(request.stage, "buying")
+        self.env[dialog["res_model"]].with_context(dialog["context"]).create({}).process_cancel_backorder()
+        self.assertEqual(picking.state, "done")
+        self.assertEqual(request.stage, "receiving")
 
     # Notices ----------------------------------------------------------
 
