@@ -1,9 +1,15 @@
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 
 class PkabRequest(models.Model):
     _inherit = "pkab.request"
+
+    is_purchasing_user = fields.Boolean(compute="_compute_is_purchasing_user")
+
+    @api.depends_context("uid")
+    def _compute_is_purchasing_user(self):
+        self.is_purchasing_user = self.env.user.has_group("pkab.group_pkab_purchasing")
 
     def _ml(self):
         return self.filtered(lambda request: request.request_type == "marketlist")

@@ -1,6 +1,6 @@
 {
     "name": "PKAB - Marketlist",
-    "version": "20.0.1.3.1",
+    "version": "20.0.1.4.0",
     "category": "Purchases",
     "summary": "Marketlist purchase requests of stock products, received with barcode scanning",
     "author": "Internal",

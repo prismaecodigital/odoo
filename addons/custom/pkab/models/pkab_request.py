@@ -16,6 +16,7 @@ STAGES = [
 ]
 OPEN_STAGES = ("draft", "leader", "fpbd", "funding", "buying", "receiving")
 CLOSED_STAGES = ("done", "rejected")
+ITEM_EDIT_STAGES = ("draft", "leader", "fpbd", "funding")
 APPROVAL_FLOW_XMLID = "pkab.approval_flow_leader"
 # Set by the application only: changing them directly would skip the approval steps.
 SYSTEM_FIELDS = {"stage", "name", "request_type", "requester_id", "company_id", "approver_leader_id", "legacy_code"}
@@ -39,16 +40,17 @@ class PkabRequest(models.Model):
         "res.company", required=True, default=lambda self: self.env.company, readonly=True)
     requester_id = fields.Many2one(
         "res.users", string="Requester", required=True, default=lambda self: self.env.user,
-        readonly=True, tracking=True)
+        readonly=True, copy=False, tracking=True)
     department_id = fields.Many2one(
         "hr.department", string="Department", required=True, tracking=True,
         check_company=True, default=lambda self: self.env.user.employee_id.department_id)
     division_id = fields.Many2one(
         "hr.department", string="Division", compute="_compute_division_id", store=True, readonly=True)
     request_date = fields.Date(string="Request Date", default=fields.Date.context_today, required=True,
-                               readonly=True)
+                               readonly=True, copy=False)
     description = fields.Text(string="Purpose")
-    stage = fields.Selection(STAGES, string="Stage", default="draft", required=True, tracking=True, index=True)
+    stage = fields.Selection(
+        STAGES, string="Stage", default="draft", required=True, tracking=True, index=True, copy=False)
     approver_leader_id = fields.Many2one(
         "res.users", string="Department Head (approver)", compute="_compute_approver_leader",
         store=True, readonly=True)
@@ -58,6 +60,7 @@ class PkabRequest(models.Model):
     reject_reason = fields.Text(string="Reject Reason", copy=False)
     line_ids = fields.One2many("pkab.request.line", "request_id", string="Items", copy=True)
     history_ids = fields.One2many("pkab.status.history", "request_id", string="Stage History", readonly=True)
+    can_edit_items = fields.Boolean(compute="_compute_can_edit_items")
     legacy_code = fields.Char(
         string="Legacy Number", readonly=True, copy=False, index=True,
         help="Number of the request in the former PKAB application.")
@@ -89,6 +92,15 @@ class PkabRequest(models.Model):
                 node = node.parent_id
             request.approver_leader_id = leader
 
+    @api.depends("stage")
+    @api.depends_context("uid")
+    def _compute_can_edit_items(self):
+        """The requester writes the items of a draft; what was approved is changed by purchasing only."""
+        purchasing = self.env.user.has_group("pkab.group_pkab_purchasing")
+        for request in self:
+            request.can_edit_items = request.stage == "draft" or (
+                purchasing and request.stage in ITEM_EDIT_STAGES)
+
     @api.depends("line_ids.purchase_line_ids.order_id")
     def _compute_purchase_order_ids(self):
         for request in self:
@@ -107,7 +119,9 @@ class PkabRequest(models.Model):
                 division = department
                 while division.parent_id:
                     division = division.parent_id
-                vals["name"] = division._pkab_next_name(vals.get("request_type"))
+                # The menus give the type as a default, so it is not always in the values.
+                request_type = vals.get("request_type") or self.default_get(["request_type"])["request_type"]
+                vals["name"] = division._pkab_next_name(request_type)
         requests = super().create(vals_list)
         if not self.env.su and any(request.stage != "draft" for request in requests):
             raise UserError(_("A new request starts as a draft."))
@@ -280,7 +294,7 @@ class PkabRequest(models.Model):
         for request in self:
             if not request.partner_id:
                 raise UserError(_("Set the vendor on %s first.", request.display_name))
-            lines = request.line_ids.filtered(lambda line: not line.purchase_line_ids)
+            lines = request.line_ids.filtered(lambda line: not line._pkab_active_purchase_lines())
             if not lines:
                 raise UserError(_("All items of %s already have an RFQ.", request.display_name))
             warehouse = self.env["stock.warehouse"].search([("company_id", "=", request.company_id.id)], limit=1)
@@ -321,15 +335,14 @@ class PkabRequest(models.Model):
 
     @api.model
     def _pkab_sync_receipts(self, pickings):
-        """Called after a picking is validated: a buying request whose lines are all received moves on."""
+        """Called after a picking is validated: a buying request with nothing left to receive moves on."""
         # The warehouse user who validates has no access to PKAB requests or purchase orders.
         lines = pickings.sudo().move_ids.purchase_line_id.pkab_line_id
         for request in lines.request_id:
             if request.stage != "buying":
                 continue
-            request_lines = request.line_ids.filtered(lambda line: line.purchase_line_ids)
-            if request_lines and all(
-                line.qty_received >= line.product_qty for line in request_lines
+            if any(line.qty_received > 0 for line in request.line_ids) and all(
+                line._pkab_is_settled() for line in request.line_ids
             ):
                 stage = request._pkab_after_receipt_stage()
                 request._set_stage(stage, _("Items received."))

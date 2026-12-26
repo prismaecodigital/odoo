@@ -19,8 +19,15 @@ class PkabRequestLine(models.Model):
             line.issued_qty = issued
             line.to_issue_qty = max(line.qty_received - issued, 0.0)
 
+    @api.onchange("product_id")
+    def _onchange_marketlist_product(self):
+        """The product names the marketlist item and sets its unit."""
+        if self.request_id.request_type == "marketlist" and self.product_id:
+            self.name = self.product_id.display_name
+            self.uom_id = self.product_id.uom_id
+
     @api.constrains("product_id", "request_id")
     def _check_marketlist_product(self):
         for line in self:
-            if line.request_id.request_type == "marketlist" and not line.product_id:
+            if line.request_id.request_type == "marketlist" and not line.product_id.is_storable:
                 raise ValidationError(_("Every marketlist line needs a stock product (%s).", line.name))

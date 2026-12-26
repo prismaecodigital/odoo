@@ -8,6 +8,7 @@
         <field name="arch" type="xml">
             <xpath expr="//header" position="inside">
                 <field name="request_type" invisible="1"/>
+                <field name="is_purchasing_user" invisible="1"/>
             </xpath>
             <xpath expr="//button[@name='action_to_funding']" position="attributes">
                 <attribute name="invisible">request_type == 'marketlist' or stage != 'fpbd'</attribute>
@@ -19,6 +20,23 @@
                 <button name="action_issue_to_division" type="object" string="Issue to Division"
                         groups="pkab.group_pkab_purchasing"
                         invisible="request_type != 'marketlist' or stage not in ('buying', 'done')"/>
+            </xpath>
+            <!-- Marketlists have no department head, funding or confirmation stage. -->
+            <xpath expr="//header/field[@name='stage']" position="attributes">
+                <attribute name="invisible">request_type == 'marketlist'</attribute>
+            </xpath>
+            <xpath expr="//header/field[@name='stage']" position="after">
+                <field name="stage" widget="statusbar" invisible="request_type != 'marketlist'"
+                       statusbar_visible="draft,fpbd,buying,done"/>
+            </xpath>
+            <!-- Requesters choose the product of a marketlist item; free-text items hide the column for them. -->
+            <xpath expr="//field[@name='line_ids']/list/field[@name='product_id']" position="replace"/>
+            <xpath expr="//field[@name='line_ids']/list/field[@name='name']" position="before">
+                <field name="product_id"
+                       column_invisible="parent.request_type != 'marketlist' and not parent.is_purchasing_user"
+                       required="parent.request_type == 'marketlist'"
+                       domain="[('is_storable', '=', True), ('purchase_ok', '=', True)] if parent.request_type == 'marketlist' else [('purchase_ok', '=', True)]"
+                       options="{'no_create': True}"/>
             </xpath>
             <xpath expr="//field[@name='qty_received']" position="after">
                 <field name="issued_qty" readonly="1"/>
