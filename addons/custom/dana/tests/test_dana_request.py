@@ -382,6 +382,24 @@ class TestDanaRequest(TransactionCase):
         )
         self.assertAlmostEqual(refund_line.debit, 200000.0)
 
+    def test_settlement_reimburses_overrun(self):
+        request = self._to_disbursed(1000000.0)
+        self._submit_realization(request, 1100000.0)
+        request.with_user(self.user_leader).action_approval_approve()
+        request.with_user(self.user_finance_staff).action_close()
+        self.assertEqual(request.status, "done")
+
+        settlement = request.sudo().settlement_move_id
+        self.assertEqual(settlement.state, "posted")
+        balances = {
+            account: sum(settlement.line_ids.filtered(lambda line: line.account_id == account).mapped("balance"))
+            for account in settlement.line_ids.account_id
+        }
+        self.assertEqual(len(balances), 3)
+        self.assertAlmostEqual(balances[self.expense_account], 1100000.0)
+        self.assertAlmostEqual(balances[self.advance_account], -1000000.0)
+        self.assertAlmostEqual(balances[self.bank_account], -100000.0)
+
     def test_done_request_is_locked(self):
         request = self._to_disbursed(1000000.0)
         self._submit_realization(request, 1000000.0)
@@ -1111,6 +1129,29 @@ class TestDanaRequest(TransactionCase):
             "reason": "Move to next year",
         })
         self.assertEqual(adjustment.target_account_id, self.expense_account)
+
+    def test_adjustment_routes_cannot_be_mixed(self):
+        travel = self._add_coa_budget(self.department, "DANA6308", "Travel (QA mix)", 1000000.0)
+        this_month = fields.Date.context_today(self.env.user).replace(day=1)
+        next_month = fields.Date.add(this_month, months=1)
+        # Period to period, but towards another account.
+        with self.assertRaisesRegex(ValidationError, "stays on one account"):
+            self.env["dana.budget.adjustment"].with_user(self.user_leader).create({
+                "requester_id": self.user_leader.id,
+                "department_id": self.department.id,
+                "adjustment_type": "period",
+                "source_account_id": travel.id,
+                "source_date_from": this_month,
+                "target_account_id": self.expense_account.id,
+                "target_date_from": next_month,
+                "amount": 1000.0,
+                "reason": "Both at once",
+            })
+        # Account to account, but towards another period.
+        adjustment = self._create_adjustment(
+            self.user_leader, self.department, travel, self.expense_account, amount=1000.0)
+        with self.assertRaisesRegex(ValidationError, "stays in one period"):
+            adjustment.write({"target_date_to": fields.Date.add(next_month, months=1, days=-1)})
 
     def test_account_move_shares_one_period(self):
         travel = self._add_coa_budget(self.department, "DANA6307", "Travel (QA route)", 1000000.0)

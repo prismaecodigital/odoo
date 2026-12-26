@@ -80,7 +80,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A23 | Department renamed | Its analytic account name follows | `test_department_gets_analytic_account` |
 | QA-A24 | Adjustment submitted by a department head | Division head approves, then Director; status `Approved` | `test_adjustment_chain_division_head_then_director` |
 | QA-A25 | Division head is the requester | Division head stage skipped; goes to Director | `test_adjustment_skips_division_head_when_requester` |
-| QA-A26 | Adjustment between departments of different divisions | Blocked with a validation error | `test_adjustment_stays_inside_one_division` |
+| QA-A26 | Retired in 20.0.1.24.0: adjustment between departments of different divisions | An adjustment has one department, so it cannot cross divisions; see QA-A55 and QA-A56 | `test_adjustment_department_must_be_accessible` |
 | QA-A27 | Approved adjustment moves budget into a department | Request previously over budget is accepted | `test_approved_adjustment_frees_budget` |
 | QA-A28 | Request with two items on two accounts | Total is the sum; settlement debits each item's own account | `test_multi_line_totals_and_settlement_per_account` |
 | QA-A29 | Create a request | Payment voucher `BKK/…` generated; a typed voucher is kept; status history records each change | `test_voucher_numbers_and_status_history` |
@@ -92,7 +92,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A35 | Earlier request realized below its requested amount | Budget counts the realized amount; a later request that fits the spent amount is accepted | `test_realized_request_counts_at_real_amount` |
 | QA-A36 | Item shows planned budget and budget left | Planned and left include other open requests and this request's items on the account | `test_item_shows_planned_and_left_budget` |
 | QA-A37 | Request dated outside any budget, then processed in a budgeted month | Submit blocked until the processed date is in the budget period; then accepted | `test_processed_date_decides_budget_period` |
-| QA-A38 | Realized amount above requested for a COA | Blocked at realization submit | `test_realized_above_requested_is_blocked` |
+| QA-A38 | Retired in 20.0.1.28.0: realized amount above requested was blocked | Now allowed within the account budget; see QA-A60. Above the budget it is blocked | `test_realized_above_requested_is_allowed_within_budget`, `test_realization_over_budget_is_blocked` |
 | QA-A39 | Request numbering | `<dept code>/YYMM/NNN`, restarts each month per department | `test_request_numbered_per_department_and_month` |
 | QA-A40 | Department without Dana code | Request cannot be created until the code is set | `test_missing_dana_code_blocks_request` |
 | QA-A41 | Two COAs for one department: one COA over budget while the other has room | Blocked on the COA over budget | `test_budget_per_coa_blocks_one_coa_even_when_another_has_room` |
@@ -102,7 +102,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | QA-A45 | Item COA picker for a department | Only COAs budgeted for the department on the budget date are offered; a department without a budget offers none | `test_item_coas_follow_department_budget` |
 | QA-A46 | Requester (not Accounting) creates and submits a request | Works without journal access (the default journal is looked up with elevated rights) | `test_requester_can_create_and_submit_without_journal_access` |
 | QA-A47 | Approval buttons and links on the request form | Only Refuse (for the current approver) remains; requester, department and approver do not open their records | `test_form_has_no_reject_button_and_no_links_on_people` |
-| QA-A48 | Finance processes without a processed date | Blocked | `test_process_needs_finance_process_date` |
+| QA-A48 | Finance processes without a processed date | Blocked | `test_process_needs_processed_date`, `test_processed_date_is_the_only_process_date` |
 | QA-A49 | Finance processes without realization | Payment posted (balanced), request done, realized equals requested | `test_process_without_realization_marks_done` |
 | QA-A50 | Finance processes with realization | Cash advance paid; request waits for realization | `test_process_with_realization_opens_realization` |
 | QA-A51 | Submit Realization permission | Only the requester or their department head can submit; the button is hidden from others | `test_only_requester_or_leader_can_submit_realization`, `test_submit_realization_button_hidden_from_finance` |
@@ -184,6 +184,7 @@ See `AGENTS.md` for the full QA protocol (upgrade check on `RUKUN`, cleanup).
 | 2026-12-24 | `tools/create_pkab_users.py` with `existing_login`, `tools/import_pkab.py` matching on e-mail too | pass on a neutralized copy of RUKUN with the real list: 16 users created, 1 existing user kept with its e-mail address set, 5 department managers set; second run changed nothing; the import then matched all 17 and its totals equal the dump; the 6 requests waiting for approval went to the new heads | not run on RUKUN |
 | 2026-12-24 | dana 20.0.1.42.0 (QA-011, QA-012) + pkab 20.0.1.5.0 (purchasing closes imported requests without a receipt; QA-012) | pass, fresh installs: `/dana` 77 tests, `/pkab` 39 tests, `/pkab_marketlist` 23 tests; 0 failed, 0 error(s). On a copy of RUKUN: next `dana` number 006 in December, 001 in January and February; 2,032 imported marketlists closed at once in 17 s without stock moves | pass: `-u dana,pkab,pkab_marketlist` on RUKUN, exit 0, no ERROR/Traceback; backup `../odoo-backups/RUKUN_2026-12-24_before_numbering_close.dump` |
 | 2026-12-25 | pkab 20.0.1.6.0 + pkab_marketlist 20.0.1.4.0 (QA-013 to QA-019; menus To Approve and Purchasing; marketlist stage bar without the stages it does not have) | pass, fresh installs: `/pkab` 44 tests, `/pkab_marketlist` 26 tests (24 own, 2 of the web client); 0 failed, 0 error(s). In the browser on a throwaway database: marketlist created and submitted by a requester, Purchasing menu and Indonesian labels as a buyer | pass: `-u pkab` on a copy of RUKUN, then on RUKUN, exit 0, no ERROR/Traceback; backup `../odoo-backups/RUKUN_2026-12-25_before_daily_use_fixes.dump` |
+| 2026-12-26 | dana 20.0.1.42.0, tests only (QA-A06 and QA-A67 have their tests again; QA-A26, QA-A38 and QA-A48 point to the current tests) | pass: `qa_dana` fresh `-i dana --test-tags /dana`: 79 tests, 0 failed, 0 error(s); exit 0 | not needed: no module code or version change |
 
 ## Entry template
 
